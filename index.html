@@ -1,0 +1,2302 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#121214">
+    <title>Перо — Студия рисования</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+            background-color: #121214;
+            color: #e4e4e7;
+            overflow: hidden;
+        }
+        /* Сетка прозрачности за холстом */
+        .checkerboard {
+            background-color: #ffffff;
+            background-image: 
+                linear-gradient(45deg, #e5e7eb 25%, transparent 25%), 
+                linear-gradient(-45deg, #e5e7eb 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, #e5e7eb 75%), 
+                linear-gradient(-45deg, transparent 75%, #e5e7eb 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+        /* Стеклянные панели */
+        .glass-panel {
+            background: rgba(28, 28, 32, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+        }
+        /* Кастомный ползунок */
+        input[type="range"] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+            cursor: pointer;
+            margin-top: -6px;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 2px;
+        }
+        /* Скрытие скроллбара */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+        }
+        /* Анимация появления панелей */
+        .popover-enter {
+            animation: popIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.95) translateY(-6px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+    
+        .-bottom-0\.5 { bottom:-2px; }
+        .-right-0\.5 { right:-2px; }
+        .-right-1 { right:-4px; }
+        .-rotate-90 { transform:rotate(-90deg); }
+        .-top-1 { top:-4px; }
+        .-translate-x-1\/2 { transform:translateX(-50%); }
+        .-translate-y-1\/2 { transform:translateY(-50%); }
+        .absolute { position:absolute; }
+        .active\:scale-90:active { transform:scale(0.9); }
+        .active\:scale-95:active { transform:scale(0.95); }
+        .animate-spin { animation:spin 1s linear infinite; }
+        .aspect-\[16\/11\] { padding-top:68.75%; height:0; }
+        .bg-\[\#121214\] { background-color:#121214; }
+        .bg-\[\#18181b\] { background-color:#18181b; }
+        .bg-\[\#18181b\]\/90 { background-color:rgba(24,24,27,0.9); }
+        .bg-\[\#18181b\]\/95 { background-color:rgba(24,24,27,0.95); }
+        .bg-\[\#1e1e23\] { background-color:#1e1e23; }
+        .bg-black\/30 { background-color:rgba(0,0,0,0.3); }
+        .bg-black\/40 { background-color:rgba(0,0,0,0.4); }
+        .bg-black\/70 { background-color:rgba(0,0,0,0.7); }
+        .bg-black\/75 { background-color:rgba(0,0,0,0.75); }
+        .bg-black\/80 { background-color:rgba(0,0,0,0.8); }
+        .bg-emerald-400 { background-color:#34d399; }
+        .bg-indigo-500 { background-color:#6366f1; }
+        .bg-indigo-600 { background-color:#4f46e5; }
+        .bg-indigo-600\/20 { background-color:rgba(79,70,229,0.2); }
+        .bg-indigo-600\/30 { background-color:rgba(79,70,229,0.3); }
+        .bg-rose-600 { background-color:#e11d48; }
+        .bg-white { background-color:#ffffff; }
+        .bg-white\/10 { background-color:rgba(255,255,255,0.1); }
+        .bg-white\/5 { background-color:rgba(255,255,255,0.05); }
+        .bg-zinc-700 { background-color:#3f3f46; }
+        .bg-zinc-700\/80 { background-color:rgba(63,63,70,0.8); }
+        .bg-zinc-800 { background-color:#27272a; }
+        .bg-zinc-800\/95 { background-color:rgba(39,39,42,0.95); }
+        .block { display:block; }
+        .border { border-width:1px; }
+        .border-2 { border-width:2px; }
+        .border-b { border-bottom-width:1px; }
+        .border-indigo-500 { border-color:#6366f1; }
+        .border-indigo-500\/30 { border-color:rgba(99,102,241,0.3); }
+        .border-indigo-500\/40 { border-color:rgba(99,102,241,0.4); }
+        .border-indigo-500\/70 { border-color:rgba(99,102,241,0.7); }
+        .border-t { border-top-width:1px; }
+        .border-transparent { border-color:transparent; }
+        .border-white { border-color:#ffffff; }
+        .border-white\/10 { border-color:rgba(255,255,255,0.1); }
+        .border-white\/15 { border-color:rgba(255,255,255,0.15); }
+        .border-white\/20 { border-color:rgba(255,255,255,0.2); }
+        .border-white\/25 { border-color:rgba(255,255,255,0.25); }
+        .border-white\/5 { border-color:rgba(255,255,255,0.05); }
+        .border-white\/80 { border-color:rgba(255,255,255,0.8); }
+        .border-zinc-900 { border-color:#18181b; }
+        .bottom-2 { bottom:8px; }
+        .bottom-3 { bottom:12px; }
+        .col-span-full { flex:0 0 100%; }
+        .cursor-crosshair { cursor:crosshair; }
+        .cursor-pointer { cursor:pointer; }
+        .disabled\:opacity-20:disabled { opacity:0.2; }
+        .disabled\:opacity-30:disabled { opacity:0.3; }
+        .duration-200 { transition-duration:200ms; }
+        .duration-75 { transition-duration:75ms; }
+        .fixed { position:fixed; }
+        .flex { display:flex; }
+        .flex-1 { flex:1 1 0%; min-height:0; }
+        .flex-col { flex-direction:column; }
+        .flex-wrap { flex-wrap:wrap; }
+        .focus\:border-indigo-500:focus { border-color:#6366f1; }
+        .font-bold { font-weight:700; }
+        .font-medium { font-weight:500; }
+        .font-mono { font-family:monospace; }
+        .font-semibold { font-weight:600; }
+        .gap-0\.5.flex:not(.flex-col) > :not(.hidden) + :not(.hidden) { margin-left:2px; }
+        .gap-0\.5.flex.flex-col > :not(.hidden) + :not(.hidden) { margin-top:2px; }
+        .gap-1.flex:not(.flex-col) > :not(.hidden) + :not(.hidden) { margin-left:4px; }
+        .gap-1.flex.flex-col > :not(.hidden) + :not(.hidden) { margin-top:4px; }
+        .gap-1\.5.flex:not(.flex-col) > :not(.hidden) + :not(.hidden) { margin-left:6px; }
+        .gap-1\.5.flex.flex-col > :not(.hidden) + :not(.hidden) { margin-top:6px; }
+        .gap-2.flex:not(.flex-col) > :not(.hidden) + :not(.hidden) { margin-left:8px; }
+        .gap-2.flex.flex-col > :not(.hidden) + :not(.hidden) { margin-top:8px; }
+        .gap-2\.5.flex:not(.flex-col) > :not(.hidden) + :not(.hidden) { margin-left:10px; }
+        .gap-2\.5.flex.flex-col > :not(.hidden) + :not(.hidden) { margin-top:10px; }
+        .gap-3.flex:not(.flex-col) > :not(.hidden) + :not(.hidden) { margin-left:12px; }
+        .gap-3.flex.flex-col > :not(.hidden) + :not(.hidden) { margin-top:12px; }
+        .gap-4.flex:not(.flex-col) > :not(.hidden) + :not(.hidden) { margin-left:16px; }
+        .gap-4.flex.flex-col > :not(.hidden) + :not(.hidden) { margin-top:16px; }
+        .grid { display:flex; flex-wrap:wrap; align-content:flex-start; }
+        .h-10 { height:40px; }
+        .h-14 { height:56px; }
+        .h-2 { height:8px; }
+        .h-28 { height:112px; }
+        .h-3 { height:12px; }
+        .h-3\.5 { height:14px; }
+        .h-36 { height:144px; }
+        .h-4 { height:16px; }
+        .h-5 { height:20px; }
+        .h-6 { height:24px; }
+        .h-7 { height:28px; }
+        .h-8 { height:32px; }
+        .h-9 { height:36px; }
+        .h-full { height:100%; }
+        .h-screen { height:100vh; }
+        .hover\:bg-indigo-500:hover { background-color:#6366f1; }
+        .hover\:bg-indigo-600\/30:hover { background-color:rgba(79,70,229,0.3); }
+        .hover\:bg-rose-500:hover { background-color:#f43f5e; }
+        .hover\:bg-rose-500\/20:hover { background-color:rgba(244,63,94,0.2); }
+        .hover\:bg-white\/10:hover { background-color:rgba(255,255,255,0.1); }
+        .hover\:bg-white\/15:hover { background-color:rgba(255,255,255,0.15); }
+        .hover\:text-emerald-300:hover { color:#6ee7b7; }
+        .hover\:text-indigo-300:hover { color:#a5b4fc; }
+        .hover\:text-white:hover { color:#ffffff; }
+        .inset-0 { top:0; right:0; bottom:0; left:0; }
+        .items-center { align-items:center; }
+        .justify-between { justify-content:space-between; }
+        .justify-center { justify-content:center; }
+        .justify-end { justify-content:flex-end; }
+        .left-1\/2 { left:50%; }
+        .left-2\.5 { left:10px; }
+        .left-3 { left:12px; }
+        .max-h-64 { max-height:256px; }
+        .max-h-\[90vh\] { max-height:90vh; }
+        .max-w-5xl { max-width:1024px; }
+        .max-w-\[140px\] { max-width:140px; }
+        .max-w-full { max-width:100%; }
+        .max-w-md { max-width:448px; }
+        .max-w-sm { max-width:384px; }
+        .mb-1 { margin-bottom:4px; }
+        .mb-1\.5 { margin-bottom:6px; }
+        .mb-2 { margin-bottom:8px; }
+        .mb-3 { margin-bottom:12px; }
+        .mb-4 { margin-bottom:16px; }
+        .mix-blend-difference { mix-blend-mode:difference; }
+        .ml-0\.5 { margin-left:2px; }
+        .mt-4 { margin-top:16px; }
+        .mt-5 { margin-top:20px; }
+        .mx-0\.5 { margin-left:2px; margin-right:2px; }
+        .object-contain { object-fit:contain; }
+        .opacity-0 { opacity:0; }
+        .outline-none { outline:none; }
+        .overflow-hidden { overflow:hidden; }
+        .overflow-y-auto { overflow-y:auto; -webkit-overflow-scrolling:touch; }
+        .p-0\.5 { padding:2px; }
+        .p-1 { padding:4px; }
+        .p-1\.5 { padding:6px; }
+        .p-2 { padding:8px; }
+        .p-2\.5 { padding:10px; }
+        .p-3 { padding:12px; }
+        .p-3\.5 { padding:14px; }
+        .p-4 { padding:16px; }
+        .p-5 { padding:20px; }
+        .pb-2\.5 { padding-bottom:10px; }
+        .pb-3 { padding-bottom:12px; }
+        .pointer-events-auto { pointer-events:auto; }
+        .pointer-events-none { pointer-events:none; }
+        .pt-3 { padding-top:12px; }
+        .px-1 { padding-left:4px; padding-right:4px; }
+        .px-1\.5 { padding-left:6px; padding-right:6px; }
+        .px-2 { padding-left:8px; padding-right:8px; }
+        .px-2\.5 { padding-left:10px; padding-right:10px; }
+        .px-3 { padding-left:12px; padding-right:12px; }
+        .px-3\.5 { padding-left:14px; padding-right:14px; }
+        .px-4 { padding-left:16px; padding-right:16px; }
+        .px-5 { padding-left:20px; padding-right:20px; }
+        .py-0\.5 { padding-top:2px; padding-bottom:2px; }
+        .py-1 { padding-top:4px; padding-bottom:4px; }
+        .py-1\.5 { padding-top:6px; padding-bottom:6px; }
+        .py-12 { padding-top:48px; padding-bottom:48px; }
+        .py-2 { padding-top:8px; padding-bottom:8px; }
+        .py-3 { padding-top:12px; padding-bottom:12px; }
+        .py-4 { padding-top:16px; padding-bottom:16px; }
+        .py-8 { padding-top:32px; padding-bottom:32px; }
+        .relative { position:relative; }
+        .right-2 { right:8px; }
+        .right-4 { right:16px; }
+        .rounded { border-radius:4px; }
+        .rounded-2xl { border-radius:16px; }
+        .rounded-3xl { border-radius:24px; }
+        .rounded-full { border-radius:999px; }
+        .rounded-lg { border-radius:8px; }
+        .rounded-md { border-radius:6px; }
+        .rounded-xl { border-radius:12px; }
+        .shadow { box-shadow:0 1px 3px rgba(0,0,0,.35); }
+        .shadow-2xl { box-shadow:0 15px 34px rgba(0,0,0,.6); }
+        .shadow-indigo-600\/25 { box-shadow:0 4px 12px rgba(79,70,229,.25); }
+        .shadow-indigo-600\/30 { box-shadow:0 4px 12px rgba(79,70,229,.30); }
+        .shadow-lg { box-shadow:0 5px 12px rgba(0,0,0,.45); }
+        .shadow-md { box-shadow:0 3px 6px rgba(0,0,0,.4); }
+        .shadow-xl { box-shadow:0 8px 14px rgba(0,0,0,.45); }
+        .shrink-0 { flex-shrink:0; }
+        .space-y-1\.5 > * + * { margin-top:6px; }
+        .space-y-2 > * + * { margin-top:8px; }
+        .space-y-2\.5 > * + * { margin-top:10px; }
+        .space-y-4 > * + * { margin-top:16px; }
+        .text-\[10px\] { font-size:10px; }
+        .text-\[11px\] { font-size:11px; }
+        .text-amber-400 { color:#fbbf24; }
+        .text-base { font-size:16px; }
+        .text-center { text-align:center; }
+        .text-emerald-300 { color:#6ee7b7; }
+        .text-emerald-400 { color:#34d399; }
+        .text-indigo-200 { color:#c7d2fe; }
+        .text-indigo-300 { color:#a5b4fc; }
+        .text-indigo-400 { color:#818cf8; }
+        .text-left { text-align:left; }
+        .text-rose-400 { color:#fb7185; }
+        .text-sm { font-size:14px; }
+        .text-white { color:#ffffff; }
+        .text-white\/20 { color:rgba(255,255,255,0.2); }
+        .text-xs { font-size:12px; }
+        .text-zinc-200 { color:#e4e4e7; }
+        .text-zinc-300 { color:#d4d4d8; }
+        .text-zinc-400 { color:#a1a1aa; }
+        .text-zinc-500 { color:#71717a; }
+        .text-zinc-600 { color:#52525b; }
+        .top-1\/2 { top:50%; }
+        .top-16 { top:64px; }
+        .top-2\.5 { top:10px; }
+        .tracking-wide { letter-spacing:.025em; }
+        .transition { transition:background-color .15s,color .15s,border-color .15s,opacity .15s,transform .15s; }
+        .transition-all { transition:all .15s; }
+        .transition-opacity { transition:opacity .15s; }
+        .truncate { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .w-10 { width:40px; }
+        .w-12 { width:48px; }
+        .w-2 { width:8px; }
+        .w-2\.5 { width:10px; }
+        .w-28 { width:112px; }
+        .w-3 { width:12px; }
+        .w-3\.5 { width:14px; }
+        .w-4 { width:16px; }
+        .w-5 { width:20px; }
+        .w-6 { width:24px; }
+        .w-72 { width:288px; }
+        .w-8 { width:32px; }
+        .w-80 { width:320px; }
+        .w-9 { width:36px; }
+        .w-\[1px\] { width:1px; }
+        .w-full { width:100%; }
+        .w-screen { width:100vw; }
+        .z-20 { z-index:20; }
+        .z-30 { z-index:30; }
+        .z-50 { z-index:50; }
+        @media (min-width: 640px) {
+            .sm\:gap-2.flex:not(.flex-col) > :not(.hidden) + :not(.hidden) { margin-left:8px; }
+            .sm\:gap-2.flex.flex-col > :not(.hidden) + :not(.hidden) { margin-top:8px; }
+            .sm\:gap-3.flex:not(.flex-col) > :not(.hidden) + :not(.hidden) { margin-left:12px; }
+            .sm\:gap-3.flex.flex-col > :not(.hidden) + :not(.hidden) { margin-top:12px; }
+            .sm\:h-36 { height:144px; }
+            .sm\:inline { display:inline; }
+            .sm\:left-5 { left:20px; }
+            .sm\:max-w-\[220px\] { max-width:220px; }
+            .sm\:p-6 { padding:24px; }
+            .sm\:px-3 { padding-left:12px; padding-right:12px; }
+            .sm\:px-5 { padding-left:20px; padding-right:20px; }
+            .sm\:right-14 { right:56px; }
+            .sm\:right-24 { right:96px; }
+            .sm\:text-lg { font-size:18px; }
+            .sm\:text-sm { font-size:14px; }
+            .sm\:w-14 { width:56px; }
+            .sm\:w-36 { width:144px; }
+            .sm\:w-80 { width:320px; }
+            .sm\:w-88 { width:352px; }
+        }
+        @media (min-width: 768px) {
+            .md\:inline { display:inline; }
+        }
+        @media (min-width: 1024px) {
+
+        }
+        /* Основная компоновка и отступы для Safari без Flexbox gap. */
+        body { margin: 0; line-height: 1.4; }
+        button, input, select { font: inherit; color: inherit; }
+        button, input, select, div, header, span { border: 0 solid transparent; }
+        button { padding: 0; background: transparent; cursor: pointer; -webkit-appearance: none; }
+        :focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
+        input[type=text] { -webkit-user-select: text; user-select: text; font-size: 16px; }
+        button:disabled { cursor: default; }
+        h2, h3, h4, p { margin: 0; }
+        h2, h3, h4 { font-size: inherit; }
+        header { padding-left: 12px; padding-right: 12px; }
+        header > div { min-width: 0; }
+        header > div:first-child, header > div:last-child { flex-shrink: 0; }
+        header button { min-width: 36px; min-height: 36px; }
+        header button > .icon { vertical-align: middle; }
+        #project-title-display { min-width: 0; min-height: 0; }
+        #workspace { padding: 0 14px 0 76px; }
+        #canvas-wrapper { flex: 0 0 auto; touch-action: none; }
+        #layers-container { isolation: isolate; }
+        #layers-container canvas { display: block; }
+        .icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: top; }
+        .icon-library { position: absolute; width: 0; height: 0; overflow: hidden; }
+        .-translate-x-1\/2.-translate-y-1\/2 { transform: translate(-50%,-50%); }
+        .hidden { display: none !important; }
+        #brushes-panel, #layers-panel, #color-panel { max-width: calc(100% - 32px); max-height: calc(100% - 80px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+        #brush-controls input { height: 24px; }
+        #brush-controls .flex.flex-col > input { margin-top: 0; }
+        #sv-picker, #hue-slider { touch-action: none; }
+        #sv-picker:focus, #hue-slider:focus { outline: 2px solid #818cf8; }
+        #workspace-status { white-space: nowrap; max-width: calc(100% - 24px); }
+        #current-tool-label > span { margin-right: 6px; }
+        #toast { text-align: center; max-width: calc(100% - 24px); }
+        #gallery-grid { display: flex; flex-wrap: wrap; align-content: flex-start; margin-right: -6px; min-height: 0; }
+        .gallery-card { flex: 0 0 100%; min-width: 0; margin-bottom: 12px; }
+        .gallery-card .project-cover { display: block; text-align: left; }
+        .project-cover img { position: absolute; top: 0; left: 0; }
+        .gallery-card .project-name { min-width: 0; }
+        #gallery-modal > div { max-height: calc(100vh - 48px); }
+        #gallery-modal > div > :first-child { flex-shrink: 0; }
+        #palette-swatches { margin: 0; }
+        #palette-swatches > button { width: calc(16.666% - 4px); margin: 2px; }
+        #recent-colors > button { margin: 2px; }
+        #canvas-presets > button, #export-modal .grid > button { flex: 0 0 calc(50% - 6px); margin: 3px; }
+        #brush-list > button { width: 100%; text-align: left; }
+        #brushes-panel input[type=range], #layer-opacity-slider { width: 100%; }
+        .layer-thumb canvas { width: 100%; height: 100%; }
+        .export-preview { width: 100%; max-width: 864px; max-height: 95vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+        #export-preview-image { display: block; max-width: 100%; max-height: 74vh; margin: auto; -webkit-user-select: auto; user-select: auto; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @media (min-width: 640px) {
+            .hidden.sm\:inline { display: inline !important; }
+            button > svg + span.sm\:inline { margin-left: 6px; }
+            #workspace { padding-left: 94px; padding-right: 26px; }
+            .gallery-card { flex-basis: calc(50% - 12px); margin-right: 12px; }
+        }
+        @media (min-width: 768px) {
+            .hidden.md\:inline { display: inline !important; }
+            button > svg + span.md\:inline { margin-left: 6px; }
+        }
+        @media (min-width: 1024px) {
+            .gallery-card { flex-basis: calc(33.333% - 12px); }
+        }
+        @media (max-width: 639px) {
+            header { flex-wrap: wrap; height: auto !important; min-height: 56px; padding: 3px 8px; }
+            header > div:nth-child(2) { order: 3; width: 100%; justify-content: center; }
+            header button { min-height: 34px; min-width: 34px; }
+            #workspace { padding-left: 62px; padding-right: 10px; }
+            #brushes-panel, #layers-panel, #color-panel { top: 90px; max-height: calc(100% - 100px); }
+            #brush-controls { left: 6px; }
+        }
+        @media (max-height: 600px) {
+            #brush-controls .h-28 { height: 80px; }
+            #brush-controls input { width: 80px; }
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col justify-between relative">
+    <svg class="icon-library" aria-hidden="true" xmlns:xlink="http://www.w3.org/1999/xlink">
+        <symbol id="icon-layout-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+        <symbol id="icon-save" viewBox="0 0 24 24"><path d="M4 3h13l4 4v14H3V3h1zm3 0v6h9V3m-9 18v-8h10v8"/></symbol>
+        <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7"/></symbol>
+        <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+        <symbol id="icon-undo-2" viewBox="0 0 24 24"><path d="m8 5-5 5 5 5m-5-5h11a6 6 0 0 1 6 6v3"/></symbol>
+        <symbol id="icon-redo-2" viewBox="0 0 24 24"><path d="m16 5 5 5-5 5m5-5H10a6 6 0 0 0-6 6v3"/></symbol>
+        <symbol id="icon-check-circle-2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+        <symbol id="icon-loader-2" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9"/></symbol>
+        <symbol id="icon-warning" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5m0 4h.01"/></symbol>
+        <symbol id="icon-paintbrush" viewBox="0 0 24 24"><path d="m9 13 9-9a2 2 0 0 1 3 3l-9 9m-3-3c-3-1-3 2-4 4l-2 2c5 2 9 1 9-3z"/></symbol>
+        <symbol id="icon-paint-bucket" viewBox="0 0 24 24"><path d="m2 12 8-8 9 9-8 8zM2 12h16M7 2l6 6m8 8s-2 2-2 3a2 2 0 0 0 4 0c0-1-2-3-2-3z"/></symbol>
+        <symbol id="icon-hand" viewBox="0 0 24 24"><path d="M8 13V6a1.5 1.5 0 0 1 3 0v4-6a1.5 1.5 0 0 1 3 0v6-4a1.5 1.5 0 0 1 3 0v5-2a1.5 1.5 0 0 1 3 0v5c0 5-2 8-7 8-4 0-6-3-8-6l-2-4a1.5 1.5 0 0 1 2-2l3 3z"/></symbol>
+        <symbol id="icon-eraser" viewBox="0 0 24 24"><path d="m3 14 9-10a2 2 0 0 1 3 0l6 6a2 2 0 0 1 0 3l-8 8H8l-5-4a2 2 0 0 1 0-3zm5-5 10 9m-5 3h8"/></symbol>
+        <symbol id="icon-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zm9 9-9 5-9-5m18 4-9 5-9-5"/></symbol>
+        <symbol id="icon-circle-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/></symbol>
+        <symbol id="icon-pipette" viewBox="0 0 24 24"><path d="m13 7 4-4a2 2 0 0 1 3 3l-4 4m-5-5 8 8M14 9l-9 9-1 3 3-1 9-9"/></symbol>
+        <symbol id="icon-droplet" viewBox="0 0 24 24"><path d="M12 3c2 4 7 8 7 12a7 7 0 0 1-14 0c0-4 5-8 7-12z"/></symbol>
+        <symbol id="icon-x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+        <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+        <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+        <symbol id="icon-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1-4c-1-1 0-2 1-2h3c6 0 3-12-6-12zM7 11h.01M10 7h.01M15 7h.01M18 10h.01"/></symbol>
+        <symbol id="icon-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 5"/></symbol>
+        <symbol id="icon-edit-3" viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L21 7l-4-4zm10-10 4 4"/></symbol>
+        <symbol id="icon-chevron-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+        <symbol id="icon-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+        <symbol id="icon-eye" viewBox="0 0 24 24"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+        <symbol id="icon-eye-off" viewBox="0 0 24 24"><path d="m3 3 18 18M10 6c7-1 12 6 12 6l-3 3M6 7a18 18 0 0 0-4 5s4 6 10 6c1 0 2 0 3-1"/></symbol>
+        <symbol id="icon-pen-tool" viewBox="0 0 24 24"><path d="m12 3 9 9-4 5-8 2-4-4 2-8zm-7 12-2 6 6-2m3-7h.01m0 0-7 7"/></symbol>
+        <symbol id="icon-droplets" viewBox="0 0 24 24"><path d="M9 4c2 4 5 6 5 9a5 5 0 0 1-10 0c0-3 3-5 5-9zm8 4c2 4 4 6 4 9a4 4 0 0 1-6 3"/></symbol>
+        <symbol id="icon-spray-can" viewBox="0 0 24 24"><path d="M7 8h9l2 4v9H5v-9zm2 0V4h5v4m3-4h.01M20 3h.01m1 4h.01"/></symbol>
+        <symbol id="icon-highlighter" viewBox="0 0 24 24"><path d="m3 17 4-4 4 4-4 4H3zm4-4 9-10 5 5-10 9M9 10l5 5"/></symbol>
+        <symbol id="icon-pencil" viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L21 7l-4-4zm10-10 4 4"/></symbol>
+        <symbol id="icon-trash-2" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7"/></symbol>
+    </svg>
+
+    <!-- ВЕРХНЯЯ ПАНЕЛЬ ИНСТРУМЕНТОВ (TOP TOOLBAR) -->
+    <header class="h-14 px-3 sm:px-5 flex items-center justify-between bg-[#18181b]/95 border-b border-white/10 z-30 shrink-0">
+        <!-- Левая группа: Галерея, Сохранить, Действия -->
+        <div class="flex items-center gap-1 sm:gap-2">
+            <button onclick="openGalleryModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/30 active:scale-95 transition text-sm font-medium text-indigo-200" title="Открыть галерею проектов">
+                <svg class="w-4 h-4 text-indigo-400 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-layout-grid"></use></svg>
+                <span class="hidden sm:inline">Галерея</span>
+            </button>
+
+            <button onclick="saveCurrentProject(true)" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 active:scale-95 transition text-xs font-medium text-zinc-200" title="Сохранить проект со слоями">
+                <svg class="w-4 h-4 text-emerald-400 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-save"></use></svg>
+                <span class="hidden md:inline">Сохранить</span>
+            </button>
+
+            <div class="h-5 w-[1px] bg-white/10 mx-0.5"></div>
+
+            <!-- Очистить / Экспорт -->
+            <button onclick="openClearModal()" class="p-2 rounded-xl hover:bg-white/10 text-zinc-300 transition active:scale-95" title="Очистить активный слой">
+                <svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-trash-2"></use></svg>
+            </button>
+            <button onclick="openExportModal()" class="p-2 rounded-xl hover:bg-white/10 text-zinc-300 transition active:scale-95" title="Экспортировать изображение (PNG/JPEG)">
+                <svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-download"></use></svg>
+            </button>
+        </div>
+
+        <!-- Центр: Название холста, статус сохранения и Отмена/Повтор -->
+        <div class="flex items-center gap-2 sm:gap-3">
+            <button id="btn-undo" onclick="undo()" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-30 text-zinc-200 transition active:scale-95" title="Отменить действие">
+                <svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-undo-2"></use></svg>
+            </button>
+            <div class="flex flex-col items-center px-1 sm:px-3 max-w-[140px] sm:max-w-[220px]">
+                <div class="flex items-center gap-1.5 w-full justify-center">
+                    <button type="button" id="project-title-display" onclick="promptRenameCurrentProject()" class="text-xs font-semibold text-zinc-200 tracking-wide truncate cursor-pointer hover:text-indigo-300 transition" title="Нажмите, чтобы переименовать">Космический Кот</button>
+                    <span id="save-status-badge" role="status" class="text-[10px] text-emerald-400 shrink-0 flex items-center gap-0.5" title="Статус сохранения в браузере">
+                        <svg class="w-3 h-3 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-check-circle-2"></use></svg>
+                    </span>
+                </div>
+                <span class="text-[10px] text-zinc-400 truncate max-w-full" id="active-layer-indicator">Слой: Линии / Контур</span>
+            </div>
+            <button id="btn-redo" onclick="redo()" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-30 text-zinc-200 transition active:scale-95" title="Повторить действие">
+                <svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-redo-2"></use></svg>
+            </button>
+        </div>
+
+        <!-- Правая группа: Кисть, Заливка, Палец, Ластик, Слои, Цвет -->
+        <div class="flex items-center gap-1 sm:gap-2">
+            <!-- Кисть -->
+            <button id="tool-brush" onclick="handleBrushClick()" class="tool-btn active-tool p-2.5 rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 transition active:scale-95 relative" title="Кисть (Нажмите еще раз для выбора кистей)">
+                <svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-paintbrush"></use></svg>
+                <span class="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-white"></span>
+            </button>
+
+            <!-- Заливка -->
+            <button id="tool-fill" onclick="setTool('fill')" class="tool-btn p-2.5 rounded-xl hover:bg-white/10 text-zinc-300 transition active:scale-95" title="Заливка области">
+                <svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-paint-bucket"></use></svg>
+            </button>
+
+            <!-- Палец / Размазывание -->
+            <button id="tool-smudge" onclick="setTool('smudge')" class="tool-btn p-2.5 rounded-xl hover:bg-white/10 text-zinc-300 transition active:scale-95" title="Палец (Размазывание)">
+                <svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-hand"></use></svg>
+            </button>
+
+            <!-- Ластик -->
+            <button id="tool-eraser" onclick="setTool('eraser')" class="tool-btn p-2.5 rounded-xl hover:bg-white/10 text-zinc-300 transition active:scale-95" title="Ластик">
+                <svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-eraser"></use></svg>
+            </button>
+
+            <!-- Слои -->
+            <button id="btn-layers-toggle" onclick="togglePanel('layers-panel')" class="p-2.5 rounded-xl hover:bg-white/10 text-zinc-300 transition active:scale-95 relative" title="Слои">
+                <svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-layers"></use></svg>
+                <span id="layer-count-badge" class="absolute -top-1 -right-1 text-[10px] font-bold bg-zinc-700 text-zinc-200 px-1.5 rounded-full border border-zinc-900">3</span>
+            </button>
+
+            <!-- Активный цвет (Круг) -->
+            <button id="btn-color-toggle" onclick="togglePanel('color-panel')" class="w-9 h-9 rounded-full border-2 border-white/80 shadow-md transition transform active:scale-90 ml-0.5 relative overflow-hidden" style="background-color: #6366f1;" title="Палитра цветов">
+            </button>
+        </div>
+    </header>
+
+    <!-- ОСНОВНАЯ РАБОЧАЯ ОБЛАСТЬ (ХОЛСТ + БОКОВЫЕ ПАНЕЛИ) -->
+    <main id="workspace" class="relative flex-1 w-full h-full flex items-center justify-center overflow-hidden bg-[#121214] p-3 sm:p-6">
+        
+        <!-- ЛЕВАЯ ПЛАВАЮЩАЯ ПАНЕЛЬ (РАЗМЕР И НЕПРОЗРАЧНОСТЬ КИСТИ) -->
+        <aside id="brush-controls" class="fixed left-3 sm:left-5 top-1/2 -translate-y-1/2 z-20 glass-panel rounded-2xl py-3 px-2 flex flex-col items-center gap-4 w-12 sm:w-14">
+            <!-- Размер кисти -->
+            <div class="flex flex-col items-center gap-1.5 w-full">
+                <span id="size-value-label" class="text-[10px] font-bold text-indigo-300">12px</span>
+                <div class="relative h-28 sm:h-36 w-6 flex items-center justify-center">
+                    <div id="size-track-fill" class="w-2.5 bg-zinc-700/80 rounded-full h-full relative overflow-hidden flex flex-col justify-end">
+                        <div id="size-fill-bar" class="w-full bg-indigo-500 rounded-full transition-all duration-75" style="height: 20%;"></div>
+                    </div>
+                    <!-- Невидимый вертикальный ползунок для управления -->
+                    <input type="range" id="brush-size-slider" aria-label="Размер кисти" min="1" max="100" value="12" 
+                        class="absolute w-28 sm:w-36 -rotate-90 opacity-0 cursor-pointer"
+                        oninput="updateBrushSize(this.value)">
+                </div>
+                <svg class="w-3.5 h-3.5 text-zinc-400 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-circle-dot"></use></svg>
+            </div>
+
+            <!-- Кнопка-модификатор (Пипетка) -->
+            <button id="tool-eyedropper" onclick="setTool('eyedropper')" class="tool-btn w-8 h-8 rounded-xl bg-white/5 hover:bg-white/15 flex items-center justify-center text-zinc-300 transition active:scale-90" title="Пипетка (Взять цвет с холста)">
+                <svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-pipette"></use></svg>
+            </button>
+
+            <!-- Непрозрачность кисти -->
+            <div class="flex flex-col items-center gap-1.5 w-full">
+                <svg class="w-3.5 h-3.5 text-zinc-400 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-droplet"></use></svg>
+                <div class="relative h-28 sm:h-36 w-6 flex items-center justify-center">
+                    <div class="w-2.5 bg-zinc-700/80 rounded-full h-full relative overflow-hidden flex flex-col justify-end">
+                        <div id="opacity-fill-bar" class="w-full bg-emerald-400 rounded-full transition-all duration-75" style="height: 100%;"></div>
+                    </div>
+                    <input type="range" id="brush-opacity-slider" aria-label="Непрозрачность кисти" min="5" max="100" value="100" 
+                        class="absolute w-28 sm:w-36 -rotate-90 opacity-0 cursor-pointer"
+                        oninput="updateBrushOpacity(this.value)">
+                </div>
+                <span id="opacity-value-label" class="text-[10px] font-bold text-emerald-300">100%</span>
+            </div>
+        </aside>
+
+        <!-- КОНТЕЙНЕР ХОЛСТА (МНОГОСЛОЙНЫЙ СТЕК) -->
+        <div id="canvas-wrapper" class="relative shadow-2xl rounded-lg overflow-hidden checkerboard">
+            <!-- Слои Canvas будут генерироваться и складываться сюда через JS -->
+            <div id="layers-container" class="relative w-full h-full"></div>
+            
+
+        </div>
+
+<div id="brush-cursor" class="pointer-events-none fixed rounded-full border border-white mix-blend-difference hidden z-50 -translate-x-1/2 -translate-y-1/2"></div>
+
+        <!-- ПРАВАЯ ВСПЛЫВАЮЩАЯ ПАНЕЛЬ 1: БИБЛИОТЕКА КИСТЕЙ -->
+        <div id="brushes-panel" class="hidden fixed right-4 sm:right-24 top-16 z-30 w-72 sm:w-80 glass-panel rounded-2xl p-4 popover-enter">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
+                <div class="flex items-center gap-2">
+                    <svg class="w-4 h-4 text-indigo-400 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-paintbrush"></use></svg>
+                    <h3 class="font-semibold text-sm text-white">Библиотека кистей</h3>
+                </div>
+                <button onclick="closeAllPanels()" aria-label="Закрыть панель" class="text-zinc-400 hover:text-white p-1">
+                    <svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-x"></use></svg>
+                </button>
+            </div>
+            
+            <div class="space-y-2" id="brush-list">
+                <!-- Список кистей рендерится JS -->
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-white/10">
+                <div class="flex justify-between text-xs text-zinc-400 mb-1">
+                    <span>Сглаживание штриха (StreamLine)</span>
+                    <span id="streamline-val">35%</span>
+                </div>
+                <input type="range" id="streamline-slider" min="0" max="80" value="35" aria-label="Сглаживание штриха" oninput="updateStreamline(this.value)">
+            </div>
+        </div>
+
+        <!-- ПРАВАЯ ВСПЛЫВАЮЩАЯ ПАНЕЛЬ 2: СЛОИ (LAYERS) -->
+        <div id="layers-panel" class="hidden fixed right-4 sm:right-14 top-16 z-30 w-80 sm:w-88 glass-panel rounded-2xl p-4 popover-enter">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
+                <div class="flex items-center gap-2">
+                    <svg class="w-4 h-4 text-indigo-400 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-layers"></use></svg>
+                    <h3 class="font-semibold text-sm text-white">Слои</h3>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button onclick="duplicateActiveLayer()" class="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-zinc-200 transition" title="Дублировать активный слой">
+                        <svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-copy"></use></svg>
+                    </button>
+                    <button onclick="addNewLayer()" class="p-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition" title="Добавить новый слой">
+                        <svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-plus"></use></svg>
+                    </button>
+                    <button onclick="closeAllPanels()" aria-label="Закрыть панель" class="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white">
+                        <svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-x"></use></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Настройки активного слоя: Непрозрачность и Режим наложения -->
+            <div class="bg-black/30 rounded-xl p-2.5 mb-3 space-y-2.5 border border-white/5">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs text-zinc-400">Режим:</span>
+                    <select id="layer-blend-mode" aria-label="Режим наложения" onchange="changeActiveLayerBlendMode(this.value)" class="bg-zinc-800 text-xs text-white rounded-lg px-2 py-1 border border-white/10 outline-none focus:border-indigo-500">
+                        <option value="source-over">Обычный (Normal)</option>
+                        <option value="multiply">Умножение (Multiply)</option>
+                        <option value="screen">Экран (Screen)</option>
+                        <option value="overlay">Перекрытие (Overlay)</option>
+                        <option value="color-dodge">Осветление основы</option>
+                    </select>
+                </div>
+                <div>
+                    <div class="flex justify-between text-xs text-zinc-400 mb-1">
+                        <span>Непрозрачность слоя</span>
+                        <span id="layer-opacity-display" class="text-white font-medium">100%</span>
+                    </div>
+                    <input type="range" id="layer-opacity-slider" aria-label="Непрозрачность слоя" onchange="commitLayerOpacity()" min="0" max="100" value="100" oninput="changeActiveLayerOpacity(this.value)">
+                </div>
+            </div>
+
+            <!-- Список слоев -->
+            <div id="layers-list" class="space-y-1.5 max-h-64 overflow-y-auto no-scrollbar">
+                <!-- Генерируется динамически -->
+            </div>
+        </div>
+
+        <!-- ПРАВАЯ ВСПЛЫВАЮЩАЯ ПАНЕЛЬ 3: ПАЛИТРА ЦВЕТОВ И ЦВЕТОВОЙ КРУГ -->
+        <div id="color-panel" class="hidden fixed right-4 top-16 z-30 w-72 sm:w-80 glass-panel rounded-2xl p-4 popover-enter">
+            <div class="flex items-center justify-between pb-2.5 mb-3 border-b border-white/10">
+                <div class="flex items-center gap-2">
+                    <svg class="w-4 h-4 text-indigo-400 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-palette"></use></svg>
+                    <h3 class="font-semibold text-sm text-white">Цвет и Палитры</h3>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="hex-display" class="text-xs font-mono bg-black/40 px-2 py-0.5 rounded text-zinc-300 border border-white/10">#6366F1</span>
+                    <button onclick="closeAllPanels()" aria-label="Закрыть панель" class="text-zinc-400 hover:text-white p-1">
+                        <svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-x"></use></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Интерактивный HSL квадрат насыщенности/яркости -->
+            <div class="relative w-full h-36 rounded-xl overflow-hidden cursor-crosshair mb-3 border border-white/15" id="sv-picker" tabindex="0" aria-label="Насыщенность и яркость, регулируются стрелками">
+                <div id="sv-bg" class="w-full h-full" style="background-color: hsl(239, 100%, 50%);"></div>
+                <div class="absolute inset-0" style="background: linear-gradient(to right, #fff, transparent);"></div>
+                <div class="absolute inset-0" style="background: linear-gradient(to top, #000, transparent);"></div>
+                <div id="sv-cursor" class="w-4 h-4 rounded-full border-2 border-white shadow-md absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none" style="left: 75%; top: 25%;"></div>
+            </div>
+
+            <!-- Полоса оттенка (Hue Slider) -->
+            <div class="relative w-full h-4 rounded-full mb-3 cursor-pointer border border-white/15" id="hue-slider" tabindex="0" role="slider" aria-label="Оттенок" aria-valuemin="0" aria-valuemax="359" aria-valuenow="239" style="background: linear-gradient(to right, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%);">
+                <div id="hue-cursor" class="w-4 h-4 rounded-full bg-white border-2 border-zinc-900 shadow absolute top-1/2 -translate-y-1/2 -translate-x-1/2 pointer-events-none" style="left: 66%;"></div>
+            </div>
+
+            <!-- Недавние цвета -->
+            <div class="mb-3">
+                <span class="text-[11px] font-medium text-zinc-400 block mb-1.5">Недавние цвета</span>
+                <div id="recent-colors" class="flex items-center gap-1.5 flex-wrap">
+                    <!-- Заполняется JS -->
+                </div>
+            </div>
+
+            <!-- Готовые наборы палитр -->
+            <div>
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[11px] font-medium text-zinc-400">Палитра:</span>
+                    <select id="palette-selector" aria-label="Тематическая палитра" onchange="renderPaletteSwatches(this.value)" class="bg-zinc-800 text-[11px] text-zinc-200 rounded-md px-2 py-0.5 border border-white/10 outline-none">
+                        <option value="cyberpunk">Киберпанк Неон</option>
+                        <option value="pastel">Нежная Пастель</option>
+                        <option value="skintones">Оттенки кожи</option>
+                        <option value="nature">Природа и Лес</option>
+                    </select>
+                </div>
+                <div id="palette-swatches" class="grid grid-cols-6 gap-1.5 bg-black/30 p-2 rounded-xl border border-white/5">
+                    <!-- Плашки цветов -->
+                </div>
+            </div>
+        </div>
+
+        <!-- НИЖНЯЯ МИНИ-ПАНЕЛЬ СТАТУСА / ЖЕСТОВ -->
+        <div id="workspace-status" class="fixed bottom-3 left-1/2 -translate-x-1/2 glass-panel px-3.5 py-1.5 rounded-full flex items-center gap-3 text-[11px] text-zinc-400 z-20 pointer-events-auto">
+            <span id="current-tool-label" class="text-zinc-200 font-medium flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                Кисть: Чернильная ручка
+            </span>
+            <span class="text-white/20">|</span>
+            <span id="canvas-dimensions-label" class="text-zinc-400">820×580</span>
+            <span class="text-white/20 hidden sm:inline">|</span>
+            <button onclick="saveCurrentProject(true)" class="hidden sm:inline text-emerald-400 hover:text-emerald-300 transition">Сохранить в галерею</button>
+        </div>
+    </main>
+
+    <!-- МОДАЛЬНОЕ ОКНО: ВНУТРЕННЯЯ ГАЛЕРЕЯ ПРОЕКТОВ -->
+    <div id="gallery-modal" role="dialog" aria-modal="true" aria-label="Галерея проектов" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
+        <div class="glass-panel rounded-3xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden popover-enter border border-white/15">
+            <!-- Шапка галереи -->
+            <div class="px-5 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-[#18181b]/90">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center">
+                        <svg class="w-5 h-5 text-indigo-400 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-layout-grid"></use></svg>
+                    </div>
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-white">Галерея проектов</h2>
+                        <p class="text-xs text-zinc-400">Все рисунки сохраняются локально со всеми слоями</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="openNewCanvasModal()" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-medium shadow-lg shadow-indigo-600/25 transition active:scale-95">
+                        <svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-plus"></use></svg>
+                        <span>Новый рисунок</span>
+                    </button>
+                    <button onclick="closeGalleryModal()" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white transition" title="Вернуться на холст">
+                        <svg class="w-5 h-5 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-x"></use></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Сетка проектов -->
+            <div id="gallery-grid" class="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 flex-1">
+                <!-- Карточки проектов генерируются через JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО: СОЗДАНИЕ НОВОГО ХОЛСТА -->
+    <div id="new-canvas-modal" role="dialog" aria-modal="true" aria-label="Новый рисунок" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-2xl p-5 max-w-md w-full popover-enter">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-base font-bold text-white">Новый рисунок</h3>
+                <button onclick="closeNewCanvasModal()" aria-label="Закрыть окно" class="text-zinc-400 hover:text-white"><svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-x"></use></svg></button>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label for="new-project-name" class="block text-xs text-zinc-400 mb-1">Название проекта</label>
+                    <input type="text" id="new-project-name" maxlength="120" value="Без названия" class="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-indigo-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-zinc-400 mb-1.5">Формат холста</label>
+                    <div class="grid grid-cols-2 gap-2" id="canvas-presets">
+                        <button type="button" onclick="selectCanvasPreset(820, 580, this)" class="preset-btn active-preset p-2.5 rounded-xl border border-indigo-500 bg-indigo-600/20 text-left">
+                            <div class="text-xs font-semibold text-white">Планшет (Альбом)</div>
+                            <div class="text-[10px] text-zinc-400">820 × 580 px</div>
+                        </button>
+                        <button type="button" onclick="selectCanvasPreset(580, 820, this)" class="preset-btn p-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-left">
+                            <div class="text-xs font-semibold text-white">Планшет (Портрет)</div>
+                            <div class="text-[10px] text-zinc-400">580 × 820 px</div>
+                        </button>
+                        <button type="button" onclick="selectCanvasPreset(700, 700, this)" class="preset-btn p-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-left">
+                            <div class="text-xs font-semibold text-white">Квадрат (Арт)</div>
+                            <div class="text-[10px] text-zinc-400">700 × 700 px</div>
+                        </button>
+                        <button type="button" onclick="selectCanvasPreset(1024, 576, this)" class="preset-btn p-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-left">
+                            <div class="text-xs font-semibold text-white">Широкий (16:9)</div>
+                            <div class="text-[10px] text-zinc-400">1024 × 576 px</div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 mt-5 pt-3 border-t border-white/10">
+                <button onclick="closeNewCanvasModal()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-medium text-zinc-200">Отмена</button>
+                <button onclick="createNewProjectFromModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-medium text-white">Создать холст</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО: ПЕРЕИМЕНОВАНИЕ ПРОЕКТА -->
+    <div id="rename-modal" role="dialog" aria-modal="true" aria-label="Переименовать проект" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-2xl p-5 max-w-sm w-full popover-enter">
+            <h4 class="text-base font-semibold text-white mb-2">Переименовать проект</h4>
+            <input type="text" id="rename-project-input" maxlength="120" aria-label="Название проекта" class="w-full bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-indigo-500 mb-4">
+            <div class="flex justify-end gap-2">
+                <button onclick="closeRenameModal()" class="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-medium text-zinc-200">Отмена</button>
+                <button onclick="confirmRenameProject()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-medium text-white">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО: ЭКСПОРТ В PNG / JPEG -->
+    <div id="export-modal" role="dialog" aria-modal="true" aria-label="Экспорт изображения" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-2xl p-5 max-w-sm w-full popover-enter">
+            <div class="flex items-center justify-between mb-3">
+                <h4 class="text-base font-semibold text-white">Экспорт изображения</h4>
+                <button onclick="closeExportModal()" aria-label="Закрыть экспорт" class="text-zinc-400 hover:text-white"><svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-x"></use></svg></button>
+            </div>
+            <p class="text-xs text-zinc-400 mb-4">Выберите формат изображения.</p>
+            <div class="grid grid-cols-2 gap-2.5 mb-4">
+                <button onclick="downloadExportedImage('png')" class="p-3 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-left transition">
+                    <div class="text-sm font-bold text-white">PNG</div>
+                    <div class="text-[10px] text-zinc-300">С прозрачностью, без потерь</div>
+                </button>
+                <button onclick="downloadExportedImage('jpeg')" class="p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-left transition">
+                    <div class="text-sm font-bold text-white">JPEG</div>
+                    <div class="text-[10px] text-zinc-400">Компактный размер, белый фон</div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО ПОДТВЕРЖДЕНИЯ ОЧИСТКИ СЛОЯ (Вместо confirm) -->
+    <div id="clear-modal" role="dialog" aria-modal="true" aria-label="Очистить активный слой" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-2xl p-5 max-w-sm w-full popover-enter">
+            <h4 class="text-base font-semibold text-white mb-1">Очистить активный слой?</h4>
+            <p class="text-xs text-zinc-400 mb-4">Всё содержимое выбранного слоя будет удалено. Это действие можно отменить кнопкой «Назад».</p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeClearModal()" class="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-medium text-zinc-200">Отмена</button>
+                <button onclick="confirmClearLayer()" class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-medium text-white">Очистить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ВСПЛЫВАЮЩЕЕ УВЕДОМЛЕНИЕ (TOAST) -->
+    <div id="toast" role="status" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-zinc-800/95 border border-white/15 text-white text-xs font-medium px-4 py-2 rounded-full shadow-xl opacity-0 pointer-events-none transition-opacity duration-200">
+        Уведомление
+    </div>
+
+    <div id="save-image-modal" role="dialog" aria-modal="true" aria-label="Сохранить изображение" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+        <div class="glass-panel rounded-2xl p-4 export-preview">
+            <div class="flex items-center justify-between mb-3">
+                <h4 class="text-sm font-semibold">Сохранить изображение</h4>
+                <button onclick="closeExportPreview()" aria-label="Закрыть просмотр" class="p-2 rounded-xl hover:bg-white/10"><svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-x"></use></svg></button>
+            </div>
+            <p class="text-xs text-zinc-400 mb-3">Нажмите и удерживайте изображение, затем выберите «Сохранить изображение».</p>
+            <img id="export-preview-image" alt="Изображение для сохранения">
+        </div>
+    </div>
+
+    <script>
+        'use strict';
+
+        const DB_NAME = 'ArtStudioTabletDB';
+        const STORE_NAME = 'projects';
+        const HISTORY_LIMIT = 9;
+        const byId = id => document.getElementById(id);
+        const canvasWrapper = byId('canvas-wrapper');
+        const workspace = byId('workspace');
+        const layerStack = byId('layers-container');
+        const brushCursor = byId('brush-cursor');
+        const previewCanvas = document.createElement('canvas');
+        const stampCanvas = document.createElement('canvas');
+        const temporaryProjects = Object.create(null);
+        let stampKey = '';
+        let database;
+        let sessionOnly = false;
+        let autoSaveTimer;
+        let writeQueue = Promise.resolve();
+        let galleryVersion = 0;
+        let lastId = 0;
+        let toastTimer;
+        let dirty = false;
+        let busy = true;
+        let drawing = false;
+        let lastPoint;
+        let pendingOpacity = false;
+        let activeDrag = null;
+        let lastTouch = 0;
+
+        const state = {
+            projectId: null,
+            projectTitle: '',
+            canvasWidth: 820,
+            canvasHeight: 580,
+            layers: [],
+            activeLayerId: null,
+            tool: 'brush',
+            brushType: 'ink',
+            brushSize: 12,
+            brushOpacity: 1,
+            streamline: 0.35,
+            color: { h: 239, s: 59, v: 95, hex: '#6366F1' },
+            recentColors: ['#6366F1', '#EC4899', '#10B981', '#F59E0B', '#38BDF8', '#1E1B4B', '#FFFFFF', '#09090B'],
+            history: [],
+            historyIndex: -1,
+            renameTargetId: null,
+            selectedPreset: { width: 820, height: 580 }
+        };
+
+        const BRUSHES = [
+            { id: 'pencil', name: 'Карандаш (6B)', desc: 'Текстурный мягкий штрих для набросков', icon: 'pencil', alpha: 0.75 },
+            { id: 'ink', name: 'Чернильная ручка', desc: 'Чёткий гладкий контур без размытия', icon: 'pen-tool', alpha: 1 },
+            { id: 'watercolor', name: 'Акварель', desc: 'Полупрозрачные наложения с мягким краем', icon: 'droplets', alpha: 0.35 },
+            { id: 'airbrush', name: 'Аэрограф', desc: 'Мягкое распыление для теней и свечения', icon: 'spray-can', alpha: 0.25 },
+            { id: 'marker', name: 'Маркер', desc: 'Плотный полупрозрачный цвет для скетчей', icon: 'highlighter', alpha: 0.65 }
+        ];
+        const PALETTES = {
+            cyberpunk: ['#FF007F', '#7928CA', '#00DFD8', '#0070F3', '#F5A623', '#111827', '#38BDF8', '#F43F5E', '#A855F7', '#22D3EE', '#FACC15', '#1E1B4B'],
+            pastel: ['#FECDD3', '#FDE68A', '#A7F3D0', '#BFDBFE', '#DDD6FE', '#FBCFE8', '#FED7AA', '#CCFBF1', '#E0E7FF', '#FAE8FF', '#F3F4F6', '#9CA3AF'],
+            skintones: ['#FFDFC4', '#F0D5BE', '#EECEB3', '#E1B899', '#E5C298', '#FFDCB2', '#E5B887', '#E5A073', '#E79E6D', '#DB9065', '#CE967C', '#8D5524'],
+            nature: ['#14532D', '#166534', '#22C55E', '#84CC16', '#FEF08A', '#78350F', '#92400E', '#D97706', '#0284C7', '#38BDF8', '#E0F2FE', '#F8FAFC']
+        };
+        const BLENDS = {
+            'source-over': 'Обычный', multiply: 'Умножение', screen: 'Экран', overlay: 'Перекрытие', 'color-dodge': 'Осветление'
+        };
+
+        function newId(prefix) {
+            lastId = Math.max(lastId + 1, Date.now());
+            return prefix + lastId + '_' + Math.random().toString(36).slice(2, 8);
+        }
+
+        function openDatabase() {
+            return new Promise((resolve, reject) => {
+                let request;
+                try {
+                    request = window.indexedDB.open(DB_NAME, 1);
+                } catch (error) {
+                    reject(error);
+                    return;
+                }
+                request.onupgradeneeded = () => {
+                    const db = request.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+                    }
+                };
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+                request.onblocked = () => reject(new Error('IndexedDB blocked'));
+            });
+        }
+
+        function transact(mode, operation) {
+            return new Promise((resolve, reject) => {
+                const transaction = database.transaction(STORE_NAME, mode);
+                let result;
+                transaction.oncomplete = () => resolve(result);
+                transaction.onabort = transaction.onerror = () => reject(transaction.error);
+                operation(transaction.objectStore(STORE_NAME), value => { result = value; });
+            });
+        }
+
+        function projectSummary(project) {
+            return {
+                id: project.id, title: project.title, updatedAt: project.updatedAt,
+                width: project.width, height: project.height, previewUrl: project.previewUrl,
+                layerCount: project.layers.length
+            };
+        }
+
+        function dbGetAllProjects() {
+            const temporary = Object.keys(temporaryProjects).map(id => projectSummary(temporaryProjects[id]));
+            const read = sessionOnly ? Promise.resolve([]) : transact('readonly', (store, setResult) => {
+                    const projects = [];
+                    const cursor = store.openCursor();
+                    cursor.onsuccess = () => {
+                        if (cursor.result) {
+                            projects.push(projectSummary(cursor.result.value));
+                            cursor.result.continue();
+                        } else {
+                            setResult(projects);
+                        }
+                    };
+                });
+            return read.catch(error => {
+                if (!temporary.length) throw error;
+                return [];
+            }).then(projects => projects.filter(project => !temporaryProjects[project.id])
+                .concat(temporary).sort((a, b) => b.updatedAt - a.updatedAt));
+        }
+
+        function dbGetProject(id) {
+            if (sessionOnly || temporaryProjects[id]) return Promise.resolve(temporaryProjects[id]);
+            return transact('readonly', (store, setResult) => {
+                const request = store.get(id);
+                request.onsuccess = () => setResult(request.result);
+            });
+        }
+
+        function dbSaveProject(project) {
+            const keepTemporary = () => {
+                temporaryProjects[project.id] = project;
+                return false;
+            };
+            if (sessionOnly) return Promise.resolve(keepTemporary());
+            return transact('readwrite', store => store.put(project)).then(() => {
+                delete temporaryProjects[project.id];
+                return true;
+            }, keepTemporary);
+        }
+
+        function dbDeleteProject(id) {
+            const remove = sessionOnly ? Promise.resolve() : transact('readwrite', store => store.delete(id));
+            return remove.then(() => { delete temporaryProjects[id]; });
+        }
+
+        function initApp() {
+            renderBrushList();
+            renderRecentColors();
+            renderPaletteSwatches('cyberpunk');
+            setupCanvasInput();
+            setupColorPickerEvents();
+            updateColorPicker();
+            setTool('brush');
+            updateBrushSize(12);
+
+            openDatabase().then(db => {
+                database = db;
+                return dbGetAllProjects();
+            }).catch(() => {
+                sessionOnly = true;
+                showToast('Постоянное хранилище недоступно. Рисунки сохраняются до закрытия страницы.');
+                return [];
+            }).then(projects => {
+                if (projects.length) return dbGetProject(projects[0].id).then(loadProjectFromData);
+                return createInitialDemoProject();
+            }).catch(() => {
+                showToast('Последний рисунок не открылся. Остальные проекты доступны в галерее.');
+                return createBlankProject('Без названия', 820, 580, false);
+            }).then(() => { busy = false; });
+        }
+
+        function setSaveStatus(status) {
+            const badge = byId('save-status-badge');
+            const icons = { saving: 'loader-2', saved: 'check-circle-2', temporary: 'warning', error: 'warning' };
+            const messages = {
+                saving: 'Сохранение…', saved: 'Все слои сохранены в галерее',
+                temporary: 'Сохранено до закрытия страницы', error: 'Не удалось сохранить проект'
+            };
+            const colors = { saving: 'text-amber-400 animate-spin', saved: 'text-emerald-400', temporary: 'text-amber-400', error: 'text-rose-400' };
+            badge.innerHTML = icon(icons[status], 'w-3 h-3 ' + colors[status]);
+            badge.title = messages[status];
+            badge.setAttribute('aria-label', messages[status]);
+        }
+
+        function compose(ctx, width, height, offsetX = 0, offsetY = 0) {
+            state.layers.forEach(layer => {
+                if (!layer.visible) return;
+                ctx.globalAlpha = layer.opacity / 100;
+                ctx.globalCompositeOperation = layer.blendMode;
+                ctx.drawImage(layer.canvas, offsetX, offsetY, width, height);
+            });
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = 'source-over';
+        }
+
+        function generateCompositePreview() {
+            const scale = 256 / Math.max(state.canvasWidth, state.canvasHeight);
+            previewCanvas.width = Math.round(state.canvasWidth * scale);
+            previewCanvas.height = Math.round(state.canvasHeight * scale);
+            const ctx = previewCanvas.getContext('2d');
+            compose(ctx, previewCanvas.width, previewCanvas.height);
+            ctx.globalCompositeOperation = 'destination-over';
+            ctx.fillStyle = '#29292e';
+            ctx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
+            return previewCanvas.toDataURL('image/jpeg', 0.7);
+        }
+
+        function scheduleAutoSave() {
+            dirty = true;
+            setSaveStatus('saving');
+            clearTimeout(autoSaveTimer);
+            autoSaveTimer = setTimeout(() => saveCurrentProject(), 800);
+        }
+
+        function saveCurrentProject(showNotification = false) {
+            if (drawing || !state.projectId) return Promise.resolve(false);
+            clearTimeout(autoSaveTimer);
+            if (!dirty && !showNotification) return writeQueue.then(() => true);
+            const id = state.projectId;
+            const title = state.projectTitle;
+            let record;
+            try {
+                record = {
+                    id, title, width: state.canvasWidth, height: state.canvasHeight,
+                    updatedAt: Date.now(), previewUrl: generateCompositePreview(),
+                    layers: state.layers.map(serializeLayer), activeLayerId: state.activeLayerId
+                };
+            } catch (error) {
+                reportSaveError();
+                return Promise.resolve(false);
+            }
+            dirty = false;
+            setSaveStatus('saving');
+            const write = writeQueue.then(() => dbSaveProject(record)).then(persisted => {
+                if (state.projectId === id && !dirty && writeQueue === write) {
+                    setSaveStatus(persisted ? 'saved' : 'temporary');
+                }
+                if (!persisted && showNotification) showToast('Сохранено до закрытия страницы');
+                if (persisted && showNotification) showToast('Проект «' + title + '» сохранён');
+                return true;
+            }).catch(() => {
+                if (state.projectId === id && writeQueue === write) reportSaveError();
+                return false;
+            });
+            writeQueue = write;
+            return write;
+        }
+
+        function reportSaveError() {
+            dirty = true;
+            setSaveStatus('error');
+            showToast('Не удалось сохранить проект. Попробуйте сохранить ещё раз.');
+        }
+
+        function releaseCanvas(canvas) {
+            canvas.width = canvas.height = 1;
+        }
+
+        function createLayer(name, width = state.canvasWidth, height = state.canvasHeight) {
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            canvas.className = 'absolute inset-0 w-full h-full pointer-events-none';
+            const ctx = canvas.getContext('2d');
+            ctx.lineCap = ctx.lineJoin = 'round';
+            return { id: newId('layer_'), name, canvas, ctx, visible: true, opacity: 100, blendMode: 'source-over', dataUrl: null };
+        }
+
+        function serializeLayer(layer) {
+            if (!layer.dataUrl) layer.dataUrl = layer.canvas.toDataURL('image/png');
+            return {
+                id: layer.id, name: layer.name, visible: layer.visible, opacity: layer.opacity,
+                blendMode: layer.blendMode, dataUrl: layer.dataUrl
+            };
+        }
+
+        function loadProjectFromData(project) {
+            if (!project || !Array.isArray(project.layers) || !project.layers.length) {
+                return Promise.reject(new Error('Invalid project'));
+            }
+            const w = project.width || 820;
+            const h = project.height || 580;
+            if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1 || w > 1024 || h > 1024 || w * h > 1024 * 768) {
+                return Promise.reject(new Error('Invalid canvas dimensions'));
+            }
+            return restoreLayers(project.layers, w, h).then(layers => {
+                applyProject(project.id, project.title, w, h, layers, project.activeLayerId);
+                saveHistorySnapshot();
+                setSaveStatus(temporaryProjects[project.id] ? 'temporary' : 'saved');
+            });
+        }
+
+        function restoreLayers(snapshots, width, height) {
+            const created = [];
+            const layers = [];
+            const next = snapshots.reduce((previous, data) => previous.then(() => {
+                const existing = state.layers.find(layer => layer.id === data.id);
+                if (existing && existing.dataUrl === data.dataUrl && existing.canvas.width === width && existing.canvas.height === height) {
+                    layers.push(Object.assign({}, existing, data));
+                    return;
+                }
+                return new Promise((resolve, reject) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        try {
+                            const layer = createLayer(data.name, width, height);
+                            created.push(layer.canvas);
+                            layer.ctx.drawImage(img, 0, 0, width, height);
+                            layers.push(Object.assign(layer, data));
+                            resolve();
+                        } catch (error) {
+                            reject(error);
+                        }
+                    };
+                    img.onerror = () => reject(new Error('Could not decode layer'));
+                    img.src = data.dataUrl;
+                });
+            }), Promise.resolve());
+            return next.then(() => layers, error => {
+                created.forEach(releaseCanvas);
+                throw error;
+            });
+        }
+
+        function replaceLayers(layers, selectedId) {
+            const kept = layers.map(layer => layer.canvas);
+            state.layers.forEach(layer => {
+                if (kept.indexOf(layer.canvas) === -1) releaseCanvas(layer.canvas);
+            });
+            state.layers = layers;
+            selectLayer(layers.some(layer => layer.id === selectedId) ? selectedId : layers[layers.length - 1].id);
+            updateLayersDOM();
+        }
+
+        function applyProject(id, title, width, height, layers, selectedId) {
+            clearTimeout(autoSaveTimer);
+            dirty = false;
+            pendingOpacity = false;
+            state.projectId = id;
+            state.projectTitle = title || 'Без названия';
+            state.canvasWidth = width;
+            state.canvasHeight = height;
+            byId('project-title-display').textContent = state.projectTitle;
+            byId('canvas-dimensions-label').textContent = width + '×' + height;
+            fitCanvas();
+            replaceLayers(layers, selectedId);
+            state.history = [];
+            state.historyIndex = -1;
+        }
+
+        function fitCanvas() {
+            const style = window.getComputedStyle(workspace);
+            const availableWidth = workspace.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            const scale = Math.max(0.01, Math.min(1, availableWidth / state.canvasWidth, (workspace.clientHeight - 36) / state.canvasHeight));
+            canvasWrapper.style.width = Math.floor(state.canvasWidth * scale) + 'px';
+            canvasWrapper.style.height = Math.floor(state.canvasHeight * scale) + 'px';
+        }
+
+        function createInitialDemoProject() {
+            const layers = ['Фон', 'Покрас и Свет', 'Линии / Контур'].map(name => createLayer(name, 820, 580));
+            drawInitialArtwork(layers);
+            applyProject(newId('proj_'), 'Космический Кот', 820, 580, layers);
+            saveHistorySnapshot();
+            dirty = true;
+            return saveCurrentProject();
+        }
+
+        function createBlankProject(title, width, height, persist = true) {
+            const background = createLayer('Фон', width, height);
+            background.ctx.fillStyle = '#FFFFFF';
+            background.ctx.fillRect(0, 0, width, height);
+            applyProject(newId('proj_'), title, width, height, [background, createLayer('Слой 1', width, height)]);
+            saveHistorySnapshot();
+            dirty = true;
+            if (!persist) {
+                setSaveStatus('error');
+                return Promise.resolve(false);
+            }
+            return saveCurrentProject();
+        }
+
+        function runProjectAction(action) {
+            if (busy || drawing) return Promise.resolve();
+            busy = true;
+            return Promise.resolve().then(action).catch(() => {
+                showToast('Операция с проектом не выполнена');
+            }).then(() => { busy = false; });
+        }
+
+        function openGalleryModal() {
+            return runProjectAction(() => saveCurrentProject().then(() => {
+                closeAllPanels();
+                byId('gallery-modal').classList.remove('hidden');
+                return renderGalleryGrid();
+            }));
+        }
+
+        function closeGalleryModal() {
+            galleryVersion++;
+            byId('gallery-modal').classList.add('hidden');
+        }
+
+        function icon(name, classes = '') {
+            return '<svg class="' + classes + ' icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-' + name + '"></use></svg>';
+        }
+
+        function renderGalleryGrid() {
+            const grid = byId('gallery-grid');
+            const version = ++galleryVersion;
+            grid.innerHTML = '<div class="col-span-full text-center py-8 text-xs text-zinc-400">Загрузка галереи…</div>';
+            return dbGetAllProjects().then(projects => {
+                if (version !== galleryVersion) return;
+                grid.innerHTML = '';
+                if (!projects.length) {
+                    grid.innerHTML = '<div class="col-span-full text-center py-12">' + icon('image', 'w-10 h-10 text-zinc-600 mb-2') +
+                        '<p class="text-sm text-zinc-300">В галерее пока нет рисунков</p></div>';
+                    return;
+                }
+                projects.forEach(project => {
+                    const current = project.id === state.projectId;
+                    const card = document.createElement('div');
+                    card.className = 'gallery-card group rounded-2xl overflow-hidden bg-[#1e1e23] border flex flex-col ' +
+                        (current ? 'border-indigo-500' : 'border-white/10');
+                    card.innerHTML = `
+                        <button class="project-cover relative aspect-[16/11] w-full checkerboard overflow-hidden">
+                            <img class="w-full h-full object-contain" alt="">
+                            ${current ? '<span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full text-[10px] bg-indigo-600 text-white">Открыт сейчас</span>' : ''}
+                            <span class="project-info absolute bottom-2 right-2 px-2 py-0.5 rounded-md text-[10px] bg-black/75 text-zinc-200"></span>
+                        </button>
+                        <div class="p-3.5 flex items-center justify-between gap-2 bg-[#18181b]">
+                            <button class="project-name overflow-hidden text-left">
+                                <h4 class="text-sm font-semibold text-white truncate"></h4>
+                                <span class="text-[11px] text-zinc-400"></span>
+                            </button>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button class="rename p-1.5 rounded-lg hover:bg-white/10 text-zinc-400" title="Переименовать">${icon('edit-3', 'w-4 h-4')}</button>
+                                <button class="duplicate p-1.5 rounded-lg hover:bg-white/10 text-zinc-400" title="Дублировать проект">${icon('copy', 'w-4 h-4')}</button>
+                                <button class="remove p-1.5 rounded-lg hover:bg-rose-500/20 text-zinc-400" title="Удалить проект">${icon('trash', 'w-4 h-4')}</button>
+                            </div>
+                        </div>`;
+                    const cover = card.querySelector('.project-cover');
+                    const name = card.querySelector('.project-name');
+                    cover.setAttribute('aria-label', 'Открыть «' + project.title + '»');
+                    if (/^data:image\/(png|jpeg);base64,/.test(project.previewUrl)) card.querySelector('img').src = project.previewUrl;
+                    card.querySelector('.project-info').textContent = project.layerCount + ' ' + getLayersWordRu(project.layerCount) +
+                        ' • ' + (project.width || 820) + '×' + (project.height || 580);
+                    name.querySelector('h4').textContent = project.title;
+                    name.querySelector('span').textContent = 'Изменён: ' + new Date(project.updatedAt).toLocaleString('ru-RU', {
+                        day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+                    });
+                    cover.onclick = name.onclick = () => openProjectFromGallery(project.id);
+                    card.querySelector('.rename').onclick = () => openRenameModal(project.id, project.title);
+                    card.querySelector('.duplicate').onclick = () => duplicateProjectInGallery(project.id);
+                    card.querySelector('.remove').onclick = () => deleteProjectFromGallery(project.id);
+                    grid.appendChild(card);
+                });
+            }).catch(() => {
+                if (version === galleryVersion) grid.innerHTML = '<p class="col-span-full text-center py-8 text-sm">Не удалось загрузить галерею</p>';
+            });
+        }
+
+        function getLayersWordRu(n) {
+            if (n % 10 === 1 && n % 100 !== 11) return 'слой';
+            if (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) return 'слоя';
+            return 'слоёв';
+        }
+
+        function openProjectFromGallery(id) {
+            return runProjectAction(() => saveCurrentProject().then(saved => {
+                if (dirty || saved === false) return;
+                return dbGetProject(id).then(loadProjectFromData).then(closeGalleryModal);
+            }));
+        }
+
+        function duplicateProjectInGallery(id) {
+            return runProjectAction(() => dbGetProject(id).then(project => {
+                if (!project) return;
+                const copy = Object.assign({}, project, { id: newId('proj_'), title: project.title + ' (Копия)', updatedAt: Date.now() });
+                return dbSaveProject(copy).then(persisted => renderGalleryGrid().then(() => {
+                    showToast(persisted ? 'Копия проекта создана' : 'Копия сохранена до закрытия страницы');
+                }));
+            }));
+        }
+
+        function deleteProjectFromGallery(id) {
+            if (busy || !window.confirm('Удалить рисунок из галереи?')) return;
+            return runProjectAction(() => writeQueue.then(() => dbDeleteProject(id)).then(() => {
+                if (id !== state.projectId) return;
+                clearTimeout(autoSaveTimer);
+                dirty = false;
+                return dbGetAllProjects().then(projects => {
+                    if (projects.length) return dbGetProject(projects[0].id).then(loadProjectFromData);
+                    return createBlankProject('Новый рисунок', 820, 580);
+                });
+            }).then(renderGalleryGrid).then(() => showToast('Проект удалён из галереи')));
+        }
+
+        function openNewCanvasModal() {
+            byId('new-project-name').value = 'Новый рисунок';
+            byId('new-canvas-modal').classList.remove('hidden');
+        }
+
+        function closeNewCanvasModal() {
+            byId('new-canvas-modal').classList.add('hidden');
+        }
+
+        function selectCanvasPreset(width, height, button) {
+            state.selectedPreset = { width, height };
+            const selected = document.querySelector('.active-preset');
+            selected.classList.remove('active-preset', 'border-indigo-500', 'bg-indigo-600/20');
+            selected.classList.add('border-white/10', 'bg-white/5');
+            button.classList.remove('border-white/10', 'bg-white/5');
+            button.classList.add('active-preset', 'border-indigo-500', 'bg-indigo-600/20');
+        }
+
+        function createNewProjectFromModal() {
+            const title = byId('new-project-name').value.trim() || 'Новый рисунок';
+            const preset = state.selectedPreset;
+            return runProjectAction(() => saveCurrentProject().then(() => {
+                if (dirty) return;
+                return createBlankProject(title, preset.width, preset.height).then(() => {
+                    closeNewCanvasModal();
+                    closeGalleryModal();
+                    if (!dirty) showToast('Создан холст «' + title + '»');
+                });
+            }));
+        }
+
+        function promptRenameCurrentProject() {
+            if (state.projectId) openRenameModal(state.projectId, state.projectTitle);
+        }
+
+        function openRenameModal(id, title) {
+            if (busy) return;
+            state.renameTargetId = id;
+            const input = byId('rename-project-input');
+            input.value = title;
+            byId('rename-modal').classList.remove('hidden');
+            input.focus();
+        }
+
+        function closeRenameModal() {
+            byId('rename-modal').classList.add('hidden');
+            state.renameTargetId = null;
+        }
+
+        function confirmRenameProject() {
+            const title = byId('rename-project-input').value.trim();
+            const id = state.renameTargetId;
+            if (!title || !id) {
+                closeRenameModal();
+                return;
+            }
+            return runProjectAction(() => {
+                let save;
+                if (id === state.projectId) {
+                    state.projectTitle = title;
+                    byId('project-title-display').textContent = title;
+                    dirty = true;
+                    save = saveCurrentProject();
+                } else {
+                    save = dbGetProject(id).then(project => {
+                        if (!project) return false;
+                        return dbSaveProject(Object.assign({}, project, { title, updatedAt: Date.now() })).then(persisted => {
+                        if (!persisted) showToast('Новое название сохранено до закрытия страницы');
+                        return true;
+                    });
+                    });
+                }
+                return save.then(saved => {
+                    if (saved === false) return;
+                    closeRenameModal();
+                    if (!byId('gallery-modal').classList.contains('hidden')) return renderGalleryGrid();
+                });
+            });
+        }
+
+        function getActiveLayer() {
+            return state.layers.find(layer => layer.id === state.activeLayerId);
+        }
+
+        function selectLayer(id) {
+            state.activeLayerId = id;
+            const layer = getActiveLayer();
+            byId('active-layer-indicator').textContent = 'Слой: ' + layer.name;
+            byId('layer-blend-mode').value = layer.blendMode;
+            byId('layer-opacity-slider').value = layer.opacity;
+            byId('layer-opacity-display').textContent = layer.opacity + '%';
+            renderLayersPanel();
+        }
+
+        function updateLayerStyle(layer) {
+            layer.canvas.style.opacity = layer.opacity / 100;
+            layer.canvas.style.display = layer.visible ? 'block' : 'none';
+            layer.canvas.style.mixBlendMode = layer.blendMode === 'source-over' ? 'normal' : layer.blendMode;
+        }
+
+        function updateLayersDOM() {
+            layerStack.textContent = '';
+            state.layers.forEach(layer => {
+                updateLayerStyle(layer);
+                layerStack.appendChild(layer.canvas);
+            });
+            byId('layer-count-badge').textContent = state.layers.length;
+            renderLayersPanel();
+        }
+
+        function addNewLayer() {
+            if (busy || drawing) return;
+            const layer = createLayer('Слой ' + (state.layers.length + 1));
+            state.layers.push(layer);
+            selectLayer(layer.id);
+            updateLayersDOM();
+            recordEdit();
+        }
+
+        function duplicateActiveLayer() {
+            if (busy || drawing) return;
+            const source = getActiveLayer();
+            const copy = createLayer(source.name + ' (копия)');
+            copy.opacity = source.opacity;
+            copy.blendMode = source.blendMode;
+            copy.ctx.drawImage(source.canvas, 0, 0);
+            copy.dataUrl = source.dataUrl;
+            state.layers.splice(state.layers.indexOf(source) + 1, 0, copy);
+            selectLayer(copy.id);
+            updateLayersDOM();
+            recordEdit();
+        }
+
+        function moveLayer(layer, direction) {
+            if (busy || drawing) return;
+            const from = state.layers.indexOf(layer);
+            const to = from + direction;
+            if (to < 0 || to >= state.layers.length) return;
+            state.layers.splice(from, 1);
+            state.layers.splice(to, 0, layer);
+            updateLayersDOM();
+            recordEdit();
+        }
+
+        function deleteLayer(layer) {
+            if (busy || drawing || state.layers.length === 1) return;
+            const index = state.layers.indexOf(layer);
+            const layers = state.layers.filter(item => item !== layer);
+            const selectedId = state.activeLayerId === layer.id ? layers[Math.max(0, index - 1)].id : state.activeLayerId;
+            replaceLayers(layers, selectedId);
+            recordEdit();
+        }
+
+        function toggleLayerVisibility(layer) {
+            if (busy || drawing) return;
+            layer.visible = !layer.visible;
+            updateLayerStyle(layer);
+            renderLayersPanel();
+            recordEdit();
+        }
+
+        function changeActiveLayerBlendMode(mode) {
+            if (busy || drawing || !Object.prototype.hasOwnProperty.call(BLENDS, mode)) return;
+            const layer = getActiveLayer();
+            layer.blendMode = mode;
+            updateLayerStyle(layer);
+            renderLayersPanel();
+            recordEdit();
+        }
+
+        function changeActiveLayerOpacity(value) {
+            if (busy || drawing) return;
+            const layer = getActiveLayer();
+            layer.opacity = Number(value);
+            byId('layer-opacity-display').textContent = value + '%';
+            updateLayerStyle(layer);
+            pendingOpacity = true;
+            scheduleAutoSave();
+        }
+
+        function commitLayerOpacity() {
+            if (!pendingOpacity) return;
+            pendingOpacity = false;
+            recordEdit();
+        }
+
+        function renderLayersPanel() {
+            if (byId('layers-panel').classList.contains('hidden')) return;
+            const list = byId('layers-list');
+            list.textContent = '';
+            state.layers.slice().reverse().forEach((layer, index) => {
+                const active = layer.id === state.activeLayerId;
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between p-2 rounded-xl border ' +
+                    (active ? 'bg-indigo-600/30 border-indigo-500/70 text-white' : 'bg-white/5 border-transparent text-zinc-300');
+                item.innerHTML = `
+                    <div class="flex items-center gap-2 overflow-hidden">
+                        <div class="flex flex-col gap-0.5 shrink-0">
+                            <button class="up p-0.5 hover:text-white text-zinc-500 disabled:opacity-20" title="Поднять слой выше">${icon('chevron-up', 'w-3 h-3')}</button>
+                            <button class="down p-0.5 hover:text-white text-zinc-500 disabled:opacity-20" title="Опустить слой ниже">${icon('chevron-down', 'w-3 h-3')}</button>
+                        </div>
+                        <button class="layer-thumb w-9 h-7 rounded checkerboard overflow-hidden border border-white/20 shrink-0"></button>
+                        <button class="layer-name text-left truncate">
+                            <div class="text-xs font-medium truncate"></div>
+                            <div class="text-[10px] text-zinc-400"></div>
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-0.5 shrink-0">
+                        <button class="visibility p-1.5 rounded-lg hover:bg-white/10" title="Видимость слоя">${icon(layer.visible ? 'eye' : 'eye-off', 'w-3.5 h-3.5')}</button>
+                        <button class="remove p-1.5 rounded-lg hover:bg-rose-500/20 text-zinc-400 disabled:opacity-20" title="Удалить слой">${icon('trash', 'w-3.5 h-3.5')}</button>
+                    </div>`;
+                const name = item.querySelector('.layer-name');
+                name.firstElementChild.textContent = layer.name;
+                name.lastElementChild.textContent = layer.opacity + '% • ' + BLENDS[layer.blendMode];
+                const thumb = item.querySelector('.layer-thumb');
+                thumb.setAttribute('aria-label', 'Выбрать слой «' + layer.name + '»');
+                const thumbnail = document.createElement('canvas');
+                thumbnail.width = 36;
+                thumbnail.height = 28;
+                thumbnail.getContext('2d').drawImage(layer.canvas, 0, 0, 36, 28);
+                thumb.appendChild(thumbnail);
+                thumb.onclick = name.onclick = () => {
+                    if (busy || drawing) return;
+                    commitLayerOpacity();
+                    selectLayer(layer.id);
+                    scheduleAutoSave();
+                };
+                const up = item.querySelector('.up');
+                up.disabled = index === 0;
+                up.onclick = () => moveLayer(layer, 1);
+                const down = item.querySelector('.down');
+                down.disabled = index === state.layers.length - 1;
+                down.onclick = () => moveLayer(layer, -1);
+                const visibility = item.querySelector('.visibility');
+                visibility.setAttribute('aria-pressed', String(layer.visible));
+                visibility.onclick = () => toggleLayerVisibility(layer);
+                const remove = item.querySelector('.remove');
+                remove.disabled = state.layers.length === 1;
+                remove.onclick = () => deleteLayer(layer);
+                list.appendChild(item);
+            });
+        }
+
+        function saveHistorySnapshot() {
+            state.history.length = state.historyIndex + 1;
+            state.history.push({ selectedId: state.activeLayerId, layers: state.layers.map(serializeLayer) });
+            if (state.history.length > HISTORY_LIMIT) state.history.shift();
+            state.historyIndex = state.history.length - 1;
+            updateUndoRedoButtons();
+        }
+
+        function recordEdit() {
+            saveHistorySnapshot();
+            scheduleAutoSave();
+        }
+
+        function updateUndoRedoButtons() {
+            byId('btn-undo').disabled = state.historyIndex <= 0;
+            byId('btn-redo').disabled = state.historyIndex >= state.history.length - 1;
+        }
+
+        function stepHistory(direction) {
+            if (busy || drawing) return Promise.resolve();
+            commitLayerOpacity();
+            const index = state.historyIndex + direction;
+            const snapshot = state.history[index];
+            if (!snapshot) return Promise.resolve();
+            return runProjectAction(() => restoreLayers(snapshot.layers, state.canvasWidth, state.canvasHeight).then(layers => {
+                replaceLayers(layers, snapshot.selectedId);
+                state.historyIndex = index;
+                updateUndoRedoButtons();
+                scheduleAutoSave();
+            }));
+        }
+
+        function undo() { return stepHistory(-1); }
+        function redo() { return stepHistory(1); }
+
+        function setupDrag(target, start, move, finish) {
+            target.addEventListener('touchstart', event => {
+                if (event.cancelable) event.preventDefault();
+                lastTouch = Date.now();
+                if (activeDrag || event.changedTouches.length !== 1) return;
+                const touch = event.changedTouches[0];
+                if (start(touch, true) !== false) activeDrag = { target, touchId: touch.identifier, move, finish };
+            }, { passive: false });
+            target.addEventListener('mousedown', event => {
+                if (event.button !== 0 || activeDrag || Date.now() - lastTouch < 600) return;
+                event.preventDefault();
+                if (start(event, false) !== false) activeDrag = { target, touchId: null, move, finish };
+            });
+        }
+
+        function handleTouchDrag(event) {
+            if (!activeDrag || activeDrag.touchId === null) return;
+            if (event.cancelable) event.preventDefault();
+            lastTouch = Date.now();
+            for (let i = 0; i < event.changedTouches.length; i++) {
+                const touch = event.changedTouches[i];
+                if (touch.identifier !== activeDrag.touchId) continue;
+                if (event.type === 'touchmove') activeDrag.move(touch);
+                else stopDrag();
+                break;
+            }
+        }
+
+        function stopDrag() {
+            if (!activeDrag) return;
+            const drag = activeDrag;
+            activeDrag = null;
+            drag.finish();
+        }
+
+        function getCanvasCoords(event) {
+            const rect = canvasWrapper.getBoundingClientRect();
+            const x = (event.clientX - rect.left) * state.canvasWidth / rect.width;
+            const y = (event.clientY - rect.top) * state.canvasHeight / rect.height;
+            return {
+                x: Math.max(0, Math.min(state.canvasWidth - 0.001, x)),
+                y: Math.max(0, Math.min(state.canvasHeight - 0.001, y)),
+                pressure: event.force > 0 ? event.force : 0.6
+            };
+        }
+
+        function setupCanvasInput() {
+            ['touchmove', 'touchend', 'touchcancel'].forEach(name => {
+                document.addEventListener(name, handleTouchDrag, { passive: false });
+            });
+            document.addEventListener('mousemove', event => {
+                if (activeDrag && activeDrag.touchId === null) activeDrag.move(event);
+            });
+            document.addEventListener('mouseup', () => {
+                if (activeDrag && activeDrag.touchId === null) stopDrag();
+            });
+            window.addEventListener('blur', stopDrag);
+            setupDrag(canvasWrapper, (point, touch) => {
+                if (busy) return false;
+                closeAllPanels();
+                const layer = getActiveLayer();
+                if (!layer) return false;
+                const pos = getCanvasCoords(point);
+                if (state.tool === 'eyedropper') {
+                    pickColorAt(pos.x, pos.y);
+                    return false;
+                }
+                if (!layer.visible) {
+                    showToast('Включите видимость слоя, чтобы рисовать');
+                    return false;
+                }
+                if (state.tool === 'fill') {
+                    if (floodFillLayer(layer, Math.floor(pos.x), Math.floor(pos.y))) {
+                        layer.dataUrl = null;
+                        recordEdit();
+                    }
+                    return false;
+                }
+                if (touch) brushCursor.classList.add('hidden');
+                drawing = true;
+                lastPoint = pos;
+                drawStrokeSegment(pos, pos);
+                return true;
+            }, point => {
+                const pos = getCanvasCoords(point);
+                const amount = state.streamline;
+                const next = {
+                    x: pos.x + (lastPoint.x - pos.x) * amount,
+                    y: pos.y + (lastPoint.y - pos.y) * amount,
+                    pressure: pos.pressure
+                };
+                drawStrokeSegment(lastPoint, next);
+                lastPoint = next;
+            }, () => {
+                drawing = false;
+                recordEdit();
+            });
+            canvasWrapper.addEventListener('mousemove', event => {
+                if (Date.now() - lastTouch < 600) return;
+                const displaySize = Math.max(4, state.brushSize * canvasWrapper.clientWidth / state.canvasWidth);
+                brushCursor.style.width = brushCursor.style.height = displaySize + 'px';
+                brushCursor.style.left = event.clientX + 'px';
+                brushCursor.style.top = event.clientY + 'px';
+                brushCursor.classList.remove('hidden');
+            });
+            canvasWrapper.addEventListener('mouseleave', () => brushCursor.classList.add('hidden'));
+        }
+
+        function drawStrokeSegment(from, to) {
+            const layer = getActiveLayer();
+            const ctx = layer.ctx;
+            const size = Math.max(1, state.brushSize * (0.65 + to.pressure * 0.55));
+            const dx = to.x - from.x;
+            const dy = to.y - from.y;
+            layer.dataUrl = null;
+            ctx.save();
+
+            if (state.tool === 'smudge') {
+                const side = Math.max(8, Math.floor(size));
+                const sx = Math.max(0, Math.min(state.canvasWidth - side, from.x - side / 2));
+                const sy = Math.max(0, Math.min(state.canvasHeight - side, from.y - side / 2));
+                ctx.globalAlpha = 0.35 * state.brushOpacity;
+                if (dx || dy) ctx.drawImage(layer.canvas, sx, sy, side, side, sx + dx, sy + dy, side, side);
+            } else {
+                const brush = BRUSHES.find(item => item.id === state.brushType);
+                const eraser = state.tool === 'eraser';
+                ctx.globalCompositeOperation = eraser ? 'destination-out' : 'source-over';
+                ctx.globalAlpha = state.brushOpacity * (eraser ? 1 : brush.alpha);
+                ctx.fillStyle = ctx.strokeStyle = state.color.hex;
+
+                if (!eraser && (brush.id === 'airbrush' || brush.id === 'watercolor')) {
+                    const stamp = softBrushStamp(brush.id, state.color.hex);
+                    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / Math.max(2, size * 0.19)));
+                    for (let i = 1; i <= steps; i++) {
+                        ctx.drawImage(stamp, from.x + dx * i / steps - size / 2, from.y + dy * i / steps - size / 2, size, size);
+                    }
+                } else {
+                    ctx.beginPath();
+                    if (dx || dy) {
+                        ctx.lineWidth = size;
+                        ctx.moveTo(from.x, from.y);
+                        ctx.lineTo(to.x, to.y);
+                        ctx.stroke();
+                    } else {
+                        ctx.arc(to.x, to.y, size / 2, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    if (!eraser && brush.id === 'pencil') {
+                        for (let i = 0; i < 4; i++) {
+                            ctx.fillRect(to.x + (Math.random() - 0.5) * size, to.y + (Math.random() - 0.5) * size, 1.5, 1.5);
+                        }
+                    }
+                }
+            }
+            ctx.restore();
+        }
+
+        function softBrushStamp(brush, hex) {
+            const key = brush + hex;
+            if (key !== stampKey) {
+                stampKey = key;
+                stampCanvas.width = stampCanvas.height = 64;
+                const ctx = stampCanvas.getContext('2d');
+                const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+                gradient.addColorStop(0, hex);
+                if (brush === 'watercolor') gradient.addColorStop(0.55, hex);
+                gradient.addColorStop(1, 'rgba(' + hexChannels(hex).join(',') + ',0)');
+                ctx.fillStyle = gradient;
+                ctx.fillRect(0, 0, 64, 64);
+            }
+            return stampCanvas;
+        }
+
+        function floodFillLayer(layer, x, y) {
+            const width = state.canvasWidth;
+            const height = state.canvasHeight;
+            const image = layer.ctx.getImageData(0, 0, width, height);
+            const pixels = image.data;
+            const start = y * width + x;
+            const target = Array.prototype.slice.call(pixels, start * 4, start * 4 + 4);
+            const fill = hexChannels(state.color.hex);
+            fill.push(Math.round(state.brushOpacity * 255));
+            if (fill.every((value, i) => Math.abs(value - target[i]) < 5)) return false;
+
+            const visited = new Uint8Array(width * height);
+            const stack = new Int32Array(width * height);
+            let length = 0;
+            function visit(point) {
+                if (visited[point]) return;
+                visited[point] = 1;
+                const base = point * 4;
+                for (let channel = 0; channel < 4; channel++) {
+                    if (Math.abs(pixels[base + channel] - target[channel]) > 32) return;
+                }
+                pixels[base] = fill[0];
+                pixels[base + 1] = fill[1];
+                pixels[base + 2] = fill[2];
+                pixels[base + 3] = fill[3];
+                stack[length++] = point;
+            }
+            visit(start);
+            while (length) {
+                const point = stack[--length];
+                const column = point % width;
+                if (column > 0) visit(point - 1);
+                if (column < width - 1) visit(point + 1);
+                if (point >= width) visit(point - width);
+                if (point < width * (height - 1)) visit(point + width);
+            }
+            layer.ctx.putImageData(image, 0, 0);
+            return true;
+        }
+
+        function pickColorAt(x, y) {
+            const sample = document.createElement('canvas');
+            sample.width = sample.height = 1;
+            const ctx = sample.getContext('2d');
+            compose(ctx, state.canvasWidth, state.canvasHeight, -Math.floor(x), -Math.floor(y));
+            const pixel = ctx.getImageData(0, 0, 1, 1).data;
+            setColorFromHex(pixel[3] ? rgbToHex(pixel[0], pixel[1], pixel[2]) : '#FFFFFF');
+            setTool('brush');
+            showToast('Выбран цвет: ' + state.color.hex);
+        }
+
+        function drawInitialArtwork(layers) {
+            const bgCtx = layers[0].ctx;
+            const colorLayer = layers[1];
+            const lineLayer = layers[2];
+            const sky = bgCtx.createLinearGradient(0, 0, 820, 580);
+            sky.addColorStop(0, '#11152c');
+            sky.addColorStop(0.57, '#241a48');
+            sky.addColorStop(1, '#59264d');
+            bgCtx.fillStyle = sky;
+            bgCtx.fillRect(0, 0, 820, 580);
+            bgCtx.fillStyle = '#d7e5ff';
+            for (let i = 0; i < 115; i++) {
+                const x = (i * 197 + i * i * 41) % 820;
+                const y = (i * 151 + i * i * 29) % 580;
+                const radius = 0.5 + (i % 7) * 0.22;
+                bgCtx.globalAlpha = 0.25 + (i % 6) * 0.14;
+                bgCtx.beginPath();
+                bgCtx.arc(x, y, radius, 0, Math.PI * 2);
+                bgCtx.fill();
+            }
+            bgCtx.globalAlpha = 1;
+
+            // Светящаяся луна / планета
+            const planetGrad = bgCtx.createRadialGradient(620, 150, 10, 620, 150, 75);
+            planetGrad.addColorStop(0, '#fde047');
+            planetGrad.addColorStop(0.7, '#f97316');
+            planetGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+            bgCtx.fillStyle = planetGrad;
+            bgCtx.beginPath();
+            bgCtx.arc(620, 150, 75, 0, Math.PI * 2);
+            bgCtx.fill();
+
+            // 2. Слой Покраса: Стилизованный персонаж (Космический кот в шлеме)
+            const cCtx = colorLayer.ctx;
+            // Скафандр
+            cCtx.fillStyle = '#38bdf8';
+            cCtx.beginPath();
+            cCtx.ellipse(410, 460, 115, 90, 0, Math.PI, Math.PI * 2);
+            cCtx.fill();
+
+            // Голова кота
+            cCtx.fillStyle = '#f8fafc';
+            cCtx.beginPath();
+            cCtx.arc(410, 310, 85, 0, Math.PI * 2);
+            cCtx.fill();
+
+            // Ушки
+            cCtx.beginPath();
+            cCtx.moveTo(335, 265); cCtx.lineTo(325, 195); cCtx.lineTo(385, 235);
+            cCtx.moveTo(485, 265); cCtx.lineTo(495, 195); cCtx.lineTo(435, 235);
+            cCtx.fill();
+
+            // Розовые внутренности ушек и щечки
+            cCtx.fillStyle = '#f472b6';
+            cCtx.beginPath();
+            cCtx.arc(360, 330, 14, 0, Math.PI * 2);
+            cCtx.arc(460, 330, 14, 0, Math.PI * 2);
+            cCtx.fill();
+
+            // Стекло шлема (полупрозрачный блик)
+            cCtx.fillStyle = 'rgba(125, 211, 252, 0.22)';
+            cCtx.beginPath();
+            cCtx.arc(410, 305, 118, 0, Math.PI * 2);
+            cCtx.fill();
+
+            // 3. Слой Контура (Линии / Контур)
+            const lCtx = lineLayer.ctx;
+            lCtx.strokeStyle = '#09090b';
+            lCtx.lineWidth = 4.5;
+
+            // Контур головы и ушей
+            lCtx.beginPath();
+            lCtx.arc(410, 310, 85, 0.15 * Math.PI, 0.85 * Math.PI);
+            lCtx.stroke();
+
+            lCtx.beginPath();
+            lCtx.moveTo(333, 270); lCtx.lineTo(325, 195); lCtx.lineTo(385, 235);
+            lCtx.quadraticCurveTo(410, 225, 435, 235);
+            lCtx.lineTo(495, 195); lCtx.lineTo(487, 270);
+            lCtx.stroke();
+
+            // Глаза и мордочка
+            lCtx.fillStyle = '#1e1b4b';
+            lCtx.beginPath();
+            lCtx.arc(378, 305, 11, 0, Math.PI * 2);
+            lCtx.arc(442, 305, 11, 0, Math.PI * 2);
+            lCtx.fill();
+
+            // Блики в глазах
+            lCtx.fillStyle = '#ffffff';
+            lCtx.beginPath();
+            lCtx.arc(374, 301, 4, 0, Math.PI * 2);
+            lCtx.arc(438, 301, 4, 0, Math.PI * 2);
+            lCtx.fill();
+
+            // Носик и улыбка
+            lCtx.beginPath();
+            lCtx.moveTo(404, 322); lCtx.lineTo(416, 322); lCtx.lineTo(410, 329); lCtx.closePath();
+            lCtx.fillStyle = '#ec4899';
+            lCtx.fill();
+
+            lCtx.beginPath();
+            lCtx.arc(402, 333, 8, 0, Math.PI);
+            lCtx.arc(418, 333, 8, 0, Math.PI);
+            lCtx.stroke();
+
+            // Контур шлема
+            lCtx.strokeStyle = '#38bdf8';
+            lCtx.lineWidth = 3;
+            lCtx.beginPath();
+            lCtx.arc(410, 305, 118, 0, Math.PI * 2);
+            lCtx.stroke();
+
+            // Блик на стекле шлема
+            lCtx.strokeStyle = 'rgba(255,255,255,0.75)';
+            lCtx.lineWidth = 5;
+            lCtx.beginPath();
+            lCtx.arc(410, 305, 102, -0.75 * Math.PI, -0.45 * Math.PI);
+            lCtx.stroke();
+
+        }
+
+        function setTool(tool) {
+            state.tool = tool;
+            document.querySelectorAll('.tool-btn').forEach(button => {
+                const active = button.id === 'tool-' + tool;
+                button.setAttribute('aria-pressed', String(active));
+                if (active) {
+                    button.classList.add('bg-indigo-600', 'text-white', 'shadow-lg');
+                    button.classList.remove('text-zinc-300');
+                } else {
+                    button.classList.remove('bg-indigo-600', 'text-white', 'shadow-lg', 'shadow-indigo-600/30');
+                    button.classList.add('text-zinc-300');
+                }
+            });
+            const labels = {
+                brush: 'Кисть: ' + BRUSHES.find(item => item.id === state.brushType).name,
+                fill: 'Заливка', eraser: 'Ластик', smudge: 'Палец (Размазывание)', eyedropper: 'Пипетка'
+            };
+            byId('current-tool-label').innerHTML = '<span class="w-2 h-2 rounded-full bg-indigo-500"></span>';
+            byId('current-tool-label').appendChild(document.createTextNode(labels[tool]));
+        }
+
+        function handleBrushClick() {
+            if (state.tool === 'brush') togglePanel('brushes-panel');
+            else setTool('brush');
+        }
+
+        function renderBrushList() {
+            const list = byId('brush-list');
+            list.textContent = '';
+            BRUSHES.forEach(brush => {
+                const selected = state.brushType === brush.id;
+                const button = document.createElement('button');
+                button.className = 'p-2.5 rounded-xl flex items-center gap-3 border ' +
+                    (selected ? 'bg-indigo-600/30 border-indigo-500 text-white' : 'bg-white/5 hover:bg-white/10 border-transparent text-zinc-300');
+                button.setAttribute('aria-pressed', String(selected));
+                button.innerHTML = '<span class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ' +
+                    (selected ? 'bg-indigo-500 text-white' : 'bg-zinc-800 text-zinc-400') + '">' +
+                    icon(brush.icon, 'w-4 h-4') + '</span><span><span class="block text-xs font-semibold">' +
+                    brush.name + '</span><span class="block text-[10px] text-zinc-400">' + brush.desc + '</span></span>';
+                button.onclick = () => {
+                    state.brushType = brush.id;
+                    setTool('brush');
+                    renderBrushList();
+                };
+                list.appendChild(button);
+            });
+        }
+
+        function updateBrushSize(value) {
+            state.brushSize = Number(value);
+            byId('size-value-label').textContent = value + 'px';
+            byId('size-fill-bar').style.height = value + '%';
+        }
+
+        function updateBrushOpacity(value) {
+            state.brushOpacity = Number(value) / 100;
+            byId('opacity-value-label').textContent = value + '%';
+            byId('opacity-fill-bar').style.height = value + '%';
+        }
+
+        function updateStreamline(value) {
+            state.streamline = Number(value) / 100;
+            byId('streamline-val').textContent = value + '%';
+        }
+
+        function togglePanel(id) {
+            if (busy || drawing) return;
+            const panel = byId(id);
+            const open = panel.classList.contains('hidden');
+            closeAllPanels();
+            if (open) {
+                panel.classList.remove('hidden');
+                if (id === 'layers-panel') renderLayersPanel();
+                if (id === 'layers-panel') byId('btn-layers-toggle').setAttribute('aria-expanded', 'true');
+                if (id === 'color-panel') byId('btn-color-toggle').setAttribute('aria-expanded', 'true');
+            }
+        }
+
+        function closeAllPanels() {
+            commitLayerOpacity();
+            ['brushes-panel', 'layers-panel', 'color-panel'].forEach(id => byId(id).classList.add('hidden'));
+            byId('layers-list').textContent = '';
+            byId('btn-layers-toggle').setAttribute('aria-expanded', 'false');
+            byId('btn-color-toggle').setAttribute('aria-expanded', 'false');
+        }
+
+        function clamp(value, max) {
+            return Math.max(0, Math.min(value, max));
+        }
+
+        function setupColorPickerEvents() {
+            const sv = byId('sv-picker');
+            const hue = byId('hue-slider');
+            const remember = () => addRecentColor(state.color.hex);
+
+            function changeSV(event) {
+                const rect = sv.getBoundingClientRect();
+                state.color.s = clamp((event.clientX - rect.left) / rect.width * 100, 100);
+                state.color.v = 100 - clamp((event.clientY - rect.top) / rect.height * 100, 100);
+                applyHSV();
+            }
+
+            function changeHue(event) {
+                const rect = hue.getBoundingClientRect();
+                state.color.h = clamp((event.clientX - rect.left) / rect.width * 359, 359);
+                applyHSV();
+            }
+
+            setupDrag(sv, changeSV, changeSV, remember);
+            setupDrag(hue, changeHue, changeHue, remember);
+
+            sv.addEventListener('keydown', event => {
+                switch (event.key) {
+                    case 'ArrowLeft': state.color.s = clamp(state.color.s - 2, 100); break;
+                    case 'ArrowRight': state.color.s = clamp(state.color.s + 2, 100); break;
+                    case 'ArrowUp': state.color.v = clamp(state.color.v + 2, 100); break;
+                    case 'ArrowDown': state.color.v = clamp(state.color.v - 2, 100); break;
+                    default: return;
+                }
+                event.preventDefault();
+                applyHSV();
+                remember();
+            });
+            hue.addEventListener('keydown', event => {
+                const steps = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 };
+                const step = steps[event.key];
+                if (!step) return;
+                event.preventDefault();
+                state.color.h = clamp(state.color.h + step, 359);
+                applyHSV();
+                remember();
+            });
+        }
+
+        function updateColorPicker() {
+            const color = state.color;
+            byId('btn-color-toggle').style.backgroundColor = color.hex;
+            byId('hex-display').textContent = color.hex;
+            byId('hue-cursor').style.left = color.h / 359 * 100 + '%';
+            byId('hue-slider').setAttribute('aria-valuenow', String(Math.round(color.h)));
+            byId('sv-bg').style.backgroundColor = 'hsl(' + color.h + ',100%,50%)';
+            byId('sv-cursor').style.left = color.s + '%';
+            byId('sv-cursor').style.top = 100 - color.v + '%';
+        }
+
+        function applyHSV() {
+            const hue = state.color.h / 60;
+            const value = state.color.v / 100;
+            const chroma = value * state.color.s / 100;
+            const mix = chroma * (1 - Math.abs(hue % 2 - 1));
+            const offset = value - chroma;
+            const channels = [[chroma, mix, 0], [mix, chroma, 0], [0, chroma, mix],
+                [0, mix, chroma], [mix, 0, chroma], [chroma, 0, mix]][Math.floor(hue)];
+            state.color.hex = rgbToHex(...channels.map(channel => Math.round((channel + offset) * 255)));
+            updateColorPicker();
+        }
+
+        function setColorFromHex(hex) {
+            const [r, g, b] = hexChannels(hex);
+            const max = Math.max(r, g, b);
+            const delta = max - Math.min(r, g, b);
+            if (delta) {
+                let hue;
+                if (max === r) hue = (g - b) / delta;
+                else if (max === g) hue = 2 + (b - r) / delta;
+                else hue = 4 + (r - g) / delta;
+                state.color.h = Math.min(359, (hue * 60 + 360) % 360);
+            }
+            state.color.s = max ? delta / max * 100 : 0;
+            state.color.v = max / 255 * 100;
+            state.color.hex = hex;
+            updateColorPicker();
+            addRecentColor(hex);
+        }
+
+        function rgbToHex(...channels) {
+            return '#' + channels.map(channel => ('0' + channel.toString(16)).slice(-2)).join('').toUpperCase();
+        }
+
+        function hexChannels(hex) {
+            return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+        }
+
+        function addRecentColor(hex) {
+            if (state.recentColors[0] === hex) return;
+            state.recentColors = [hex].concat(state.recentColors.filter(color => color !== hex)).slice(0, 8);
+            renderRecentColors();
+        }
+
+        function renderSwatches(id, colors, className) {
+            const container = byId(id);
+            container.textContent = '';
+            colors.forEach(hex => {
+                const button = document.createElement('button');
+                button.className = className;
+                button.style.backgroundColor = hex;
+                button.title = hex;
+                button.onclick = () => setColorFromHex(hex);
+                container.appendChild(button);
+            });
+        }
+
+        function renderRecentColors() {
+            renderSwatches('recent-colors', state.recentColors, 'w-6 h-6 rounded-full border border-white/25');
+        }
+
+        function renderPaletteSwatches(palette) {
+            renderSwatches('palette-swatches', PALETTES[palette], 'h-7 rounded-lg border border-white/15');
+        }
+
+        function openClearModal() {
+            if (!busy && !drawing) byId('clear-modal').classList.remove('hidden');
+        }
+
+        function closeClearModal() {
+            byId('clear-modal').classList.add('hidden');
+        }
+
+        function confirmClearLayer() {
+            if (busy || drawing) return;
+            const layer = getActiveLayer();
+            layer.ctx.clearRect(0, 0, state.canvasWidth, state.canvasHeight);
+            layer.dataUrl = null;
+            renderLayersPanel();
+            recordEdit();
+            closeClearModal();
+            showToast('Слой «' + layer.name + '» очищен');
+        }
+
+        function openExportModal() {
+            if (!busy && !drawing) byId('export-modal').classList.remove('hidden');
+        }
+
+        function closeExportModal() {
+            byId('export-modal').classList.add('hidden');
+        }
+
+        function downloadExportedImage(format) {
+            const canvas = document.createElement('canvas');
+            const width = canvas.width = state.canvasWidth;
+            const height = canvas.height = state.canvasHeight;
+            const ctx = canvas.getContext('2d');
+            compose(ctx, width, height);
+
+            const jpeg = format === 'jpeg';
+            if (jpeg) {
+                ctx.globalCompositeOperation = 'destination-over';
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, 0, width, height);
+            }
+            const mime = jpeg ? 'image/jpeg' : 'image/png';
+            let data;
+            try {
+                data = canvas.toDataURL(mime, 0.92);
+            } catch (error) {
+                showToast('Не удалось подготовить изображение');
+                return;
+            } finally {
+                releaseCanvas(canvas);
+            }
+            closeExportModal();
+            const link = document.createElement('a');
+            if ('download' in link) {
+                link.download = state.projectTitle.replace(/[\\/:*?"<>|]/g, '_') + (jpeg ? '.jpg' : '.png');
+                link.href = data;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+            } else {
+                byId('export-preview-image').src = data;
+                byId('save-image-modal').classList.remove('hidden');
+            }
+        }
+
+        function closeExportPreview() {
+            byId('save-image-modal').classList.add('hidden');
+            byId('export-preview-image').removeAttribute('src');
+        }
+
+        function showToast(message) {
+            const toast = byId('toast');
+            toast.textContent = message;
+            toast.classList.remove('opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 3000);
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                stopDrag();
+                commitLayerOpacity();
+                saveCurrentProject();
+            }
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key !== 'Escape') return;
+            const dialogs = [
+                ['save-image-modal', closeExportPreview], ['clear-modal', closeClearModal],
+                ['export-modal', closeExportModal], ['rename-modal', closeRenameModal],
+                ['new-canvas-modal', closeNewCanvasModal], ['gallery-modal', closeGalleryModal]
+            ];
+            const dialog = dialogs.find(item => !byId(item[0]).classList.contains('hidden'));
+            if (dialog) dialog[1]();
+            else closeAllPanels();
+        });
+        window.addEventListener('resize', fitCanvas);
+        window.addEventListener('DOMContentLoaded', initApp);
+
+    </script>
+</body>
+</html>
