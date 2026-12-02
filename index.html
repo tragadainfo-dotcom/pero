@@ -932,6 +932,10 @@
         var brushCursor = byId('brush-cursor');
         var previewCanvas = document.createElement('canvas');
         var stampCanvas = document.createElement('canvas');
+        var strokeCanvas = document.createElement('canvas');
+        var strokePreview = document.createElement('canvas');
+        var smudgePatch = document.createElement('canvas');
+        var liveStroke;
         var temporaryProjects = Object.create(null);
         var stampKey = '';
         var database;
@@ -944,7 +948,6 @@
         var dirty = false;
         var busy = true;
         var drawing = false;
-        var lastPoint;
         var pendingOpacity = false;
         var activeDrag = null;
         var lastTouch = 0;
@@ -1123,7 +1126,7 @@
             badge.title = messages[status];
             badge.setAttribute('aria-label', messages[status]);
         }
-        function compose(ctx, width, height, offsetX, offsetY) {
+        function compose(ctx, width, height, offsetX, offsetY, previewLayer) {
             if (offsetX === void 0) { offsetX = 0; }
             if (offsetY === void 0) { offsetY = 0; }
             state.layers.forEach(function (layer) {
@@ -1131,7 +1134,7 @@
                     return;
                 ctx.globalAlpha = layer.opacity / 100;
                 ctx.globalCompositeOperation = layer.blendMode;
-                ctx.drawImage(layer.canvas, offsetX, offsetY, width, height);
+                ctx.drawImage(previewLayer && layer === liveStroke.layer ? previewLayer : layer.canvas, offsetX, offsetY, width, height);
             });
             ctx.globalAlpha = 1;
             ctx.globalCompositeOperation = 'source-over';
@@ -1559,7 +1562,7 @@
                 if (displayCanvas.height !== state.canvasHeight)
                     displayCanvas.height = state.canvasHeight;
                 displayContext.clearRect(0, 0, displayCanvas.width, displayCanvas.height);
-                compose(displayContext, displayCanvas.width, displayCanvas.height);
+                compose(displayContext, displayCanvas.width, displayCanvas.height, 0, 0, previewStrokeLayer());
                 byId('startup-status').classList.add('hidden');
             });
         }
@@ -1754,16 +1757,16 @@
                 if (event.type === 'touchmove')
                     activeDrag.move(touch);
                 else
-                    stopDrag(event.type === 'touchcancel');
+                    stopDrag(event.type === 'touchcancel', touch);
                 break;
             }
         }
-        function stopDrag(cancelled) {
+        function stopDrag(cancelled, point) {
             if (!activeDrag)
                 return;
             var drag = activeDrag;
             activeDrag = null;
-            drag.finish(cancelled === true);
+            drag.finish(cancelled === true, point);
         }
         function getCanvasCoords(event) {
             var rect = canvasWrapper.getBoundingClientRect();
@@ -1777,8 +1780,6 @@
         }
         function setupCanvasInput() {
             var panPoint;
-            var strokeMoved;
-            var strokeTouch;
             function panCanvas(event) {
                 if (canvasZoom === 100 || event.touches.length !== 2) {
                     panPoint = null;
@@ -1805,9 +1806,9 @@
                 if (activeDrag && activeDrag.touchId === null)
                     activeDrag.move(event);
             });
-            document.addEventListener('mouseup', function () {
+            document.addEventListener('mouseup', function (event) {
                 if (activeDrag && activeDrag.touchId === null)
-                    stopDrag();
+                    stopDrag(false, event);
             });
             window.addEventListener('blur', stopDrag);
             setupDrag(canvasWrapper, function (point, touch) {
@@ -1836,29 +1837,24 @@
                 if (touch)
                     brushCursor.classList.add('hidden');
                 drawing = true;
-                strokeMoved = false;
-                strokeTouch = touch;
-                lastPoint = pos;
-                if (!touch) drawStrokeSegment(pos, pos);
+                beginStroke(layer, pos);
+                if (!touch) drawStrokeSegment(pos, null);
                 return true;
             }, function (point) {
                 var pos = getCanvasCoords(point);
-                var amount = state.streamline;
+                var previous = liveStroke.input;
+                if (pos.x === previous.x && pos.y === previous.y) return;
+                var smoothing = liveStroke.smoothing;
                 var next = {
-                    x: pos.x + (lastPoint.x - pos.x) * amount,
-                    y: pos.y + (lastPoint.y - pos.y) * amount,
-                    pressure: pos.pressure
+                    x: pos.x + (previous.x - pos.x) * smoothing,
+                    y: pos.y + (previous.y - pos.y) * smoothing,
+                    pressure: pos.pressure + (previous.pressure - pos.pressure) * smoothing
                 };
-                drawStrokeSegment(lastPoint, next);
-                strokeMoved = true;
-                lastPoint = next;
-            }, function (cancelled) {
+                drawStrokeSegment(next, smoothing ? previous : null);
+                liveStroke.input = pos;
+            }, function (cancelled, point) {
+                finishStroke(cancelled, point);
                 drawing = false;
-                if (strokeTouch && !strokeMoved) {
-                    if (cancelled) return;
-                    drawStrokeSegment(lastPoint, lastPoint);
-                }
-                recordEdit();
             });
             canvasWrapper.addEventListener('mousemove', function (event) {
                 if (Date.now() - lastTouch < 600)
@@ -1871,56 +1867,150 @@
             });
             canvasWrapper.addEventListener('mouseleave', function () { return brushCursor.classList.add('hidden'); });
         }
-        function drawStrokeSegment(from, to) {
-            var layer = getActiveLayer();
-            var ctx = layer.ctx;
-            var size = Math.max(1, state.brushSize * (0.65 + to.pressure * 0.55));
-            var dx = to.x - from.x;
-            var dy = to.y - from.y;
-            layer.dataUrl = null;
+        function beginStroke(layer, point) {
+            var tool = state.tool;
+            var brush = BRUSHES.find(function (item) { return item.id === state.brushType; });
+            var soft = tool === 'brush' && (brush.id === 'airbrush' || brush.id === 'watercolor');
+            var pencil = tool === 'brush' && brush.id === 'pencil';
+            var stamp = soft ? softBrushStamp(brush.id, state.color.hex) : null;
+            var size = state.brushSize;
+            liveStroke = {
+                layer: layer, tool: tool, size: size, color: state.color.hex, stamp: stamp, pencil: pencil,
+                opacity: state.brushOpacity * (tool === 'brush' ? brush.alpha : 1),
+                smoothing: state.streamline / 2, input: point, end: point,
+                spacing: tool === 'smudge' ? Math.max(1, size * 0.19) : Math.max(0.45, size * (soft ? 0.12 : 0.24)),
+                remaining: 0, marked: false, sampleX: point.x, sampleY: point.y
+            };
+        }
+        function strokeSize(stroke, pressure) {
+            return Math.max(1, stroke.size * (0.65 + pressure * 0.55));
+        }
+        function prepareStrokeCanvas(stroke) {
+            if (strokeCanvas.width !== state.canvasWidth) strokeCanvas.width = state.canvasWidth;
+            if (strokeCanvas.height !== state.canvasHeight) strokeCanvas.height = state.canvasHeight;
+            var ctx = strokeCanvas.getContext('2d');
+            ctx.clearRect(0, 0, strokeCanvas.width, strokeCanvas.height);
+            ctx.strokeStyle = ctx.fillStyle = stroke.color;
+            ctx.lineCap = ctx.lineJoin = 'round';
+        }
+        function applyStroke(ctx, stroke) {
+            ctx.globalAlpha = stroke.opacity;
+            ctx.globalCompositeOperation = stroke.tool === 'eraser' ? 'destination-out' : 'source-over';
+            ctx.drawImage(strokeCanvas, 0, 0);
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = 'source-over';
+        }
+        function previewStrokeLayer() {
+            if (!liveStroke || !liveStroke.marked || liveStroke.tool === 'smudge') return null;
+            if (strokePreview.width !== state.canvasWidth) strokePreview.width = state.canvasWidth;
+            if (strokePreview.height !== state.canvasHeight) strokePreview.height = state.canvasHeight;
+            var ctx = strokePreview.getContext('2d');
+            ctx.clearRect(0, 0, strokePreview.width, strokePreview.height);
+            ctx.drawImage(liveStroke.layer.canvas, 0, 0);
+            applyStroke(ctx, liveStroke);
+            return strokePreview;
+        }
+        function finishStroke(cancelled, point) {
+            var stroke = liveStroke;
+            if (!stroke) return;
+            if (!cancelled) {
+                var end = point ? getCanvasCoords(point) : stroke.input;
+                if (!stroke.marked || end.x !== stroke.end.x || end.y !== stroke.end.y) {
+                    drawStrokeSegment(end, stroke.smoothing && stroke.marked ? stroke.input : null);
+                }
+                if ((stroke.tool === 'smudge' || stroke.stamp) && (end.x !== stroke.sampleX || end.y !== stroke.sampleY)) {
+                    markStrokeSample(stroke, end.x, end.y, end.pressure);
+                }
+            }
+            liveStroke = null;
+            if (!stroke.marked) return;
+            if (stroke.tool !== 'smudge') applyStroke(stroke.layer.ctx, stroke);
+            stroke.layer.dataUrl = null;
+            recordEdit();
+        }
+        function drawStrokeSegment(to, control) {
+            var stroke = liveStroke;
+            var from = stroke.end;
+            var moving = to.x !== from.x || to.y !== from.y;
+            if (!moving && stroke.marked) return;
+            if (stroke.tool === 'smudge' && !moving) return;
+            if (!stroke.marked && stroke.tool !== 'smudge') prepareStrokeCanvas(stroke);
+            if (stroke.stamp || stroke.pencil || stroke.tool === 'smudge') {
+                sampleStrokeSegment(stroke, from, to, control);
+            }
+            if (!stroke.stamp && stroke.tool !== 'smudge') {
+                // Commit opacity once so overlapping line segments stay the same shade.
+                var ctx = strokeCanvas.getContext('2d');
+                ctx.lineWidth = strokeSize(stroke, (from.pressure + to.pressure) / 2) * (stroke.pencil ? 0.72 : 1);
+                ctx.beginPath();
+                if (moving) {
+                    ctx.moveTo(from.x, from.y);
+                    if (control) ctx.quadraticCurveTo(control.x, control.y, to.x, to.y);
+                    else ctx.lineTo(to.x, to.y);
+                    ctx.stroke();
+                } else {
+                    ctx.arc(to.x, to.y, ctx.lineWidth / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            stroke.marked = true;
+            stroke.end = to;
             invalidateDisplay();
-            ctx.save();
-            if (state.tool === 'smudge') {
+        }
+        function sampleStrokeSegment(stroke, from, to, control) {
+            var startX = from.x;
+            var startY = from.y;
+            var startPressure = from.pressure;
+            // Small straight sections keep stamp spacing independent of the touch event rate.
+            var length = Math.hypot(to.x - from.x, to.y - from.y);
+            var steps = control ? Math.max(2, Math.ceil(length / 6)) : 1;
+            for (var i = 1; i <= steps; i++) {
+                var t = i / steps;
+                var x = control ? (1 - t) * (1 - t) * from.x + 2 * t * (1 - t) * control.x + t * t * to.x : to.x;
+                var y = control ? (1 - t) * (1 - t) * from.y + 2 * t * (1 - t) * control.y + t * t * to.y : to.y;
+                var pressure = from.pressure + (to.pressure - from.pressure) * t;
+                var distance = Math.hypot(x - startX, y - startY);
+                var offset = stroke.remaining;
+                while (offset <= distance) {
+                    var fraction = distance ? offset / distance : 0;
+                    markStrokeSample(stroke, startX + (x - startX) * fraction, startY + (y - startY) * fraction,
+                        startPressure + (pressure - startPressure) * fraction);
+                    offset += stroke.spacing;
+                }
+                stroke.remaining = offset - distance;
+                startX = x;
+                startY = y;
+                startPressure = pressure;
+            }
+        }
+        function markStrokeSample(stroke, x, y, pressure) {
+            var size = strokeSize(stroke, pressure);
+            if (stroke.tool === 'smudge') {
+                var dx = x - stroke.sampleX;
+                var dy = y - stroke.sampleY;
+                if (!dx && !dy) return;
                 var side = Math.max(8, Math.floor(size));
-                var sx = Math.max(0, Math.min(state.canvasWidth - side, from.x - side / 2));
-                var sy = Math.max(0, Math.min(state.canvasHeight - side, from.y - side / 2));
-                ctx.globalAlpha = 0.35 * state.brushOpacity;
-                if (dx || dy)
-                    ctx.drawImage(layer.canvas, sx, sy, side, side, sx + dx, sy + dy, side, side);
-            }
-            else {
-                var brush = BRUSHES.find(function (item) { return item.id === state.brushType; });
-                var eraser = state.tool === 'eraser';
-                ctx.globalCompositeOperation = eraser ? 'destination-out' : 'source-over';
-                ctx.globalAlpha = state.brushOpacity * (eraser ? 1 : brush.alpha);
-                ctx.fillStyle = ctx.strokeStyle = state.color.hex;
-                if (!eraser && (brush.id === 'airbrush' || brush.id === 'watercolor')) {
-                    var stamp = softBrushStamp(brush.id, state.color.hex);
-                    var steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / Math.max(2, size * 0.19)));
-                    for (var i = 1; i <= steps; i++) {
-                        ctx.drawImage(stamp, from.x + dx * i / steps - size / 2, from.y + dy * i / steps - size / 2, size, size);
-                    }
-                }
-                else {
-                    ctx.beginPath();
-                    if (dx || dy) {
-                        ctx.lineWidth = size;
-                        ctx.moveTo(from.x, from.y);
-                        ctx.lineTo(to.x, to.y);
-                        ctx.stroke();
-                    }
-                    else {
-                        ctx.arc(to.x, to.y, size / 2, 0, Math.PI * 2);
-                        ctx.fill();
-                    }
-                    if (!eraser && brush.id === 'pencil') {
-                        for (var i = 0; i < 4; i++) {
-                            ctx.fillRect(to.x + (Math.random() - 0.5) * size, to.y + (Math.random() - 0.5) * size, 1.5, 1.5);
-                        }
-                    }
+                var sx = Math.max(0, Math.min(state.canvasWidth - side, stroke.sampleX - side / 2));
+                var sy = Math.max(0, Math.min(state.canvasHeight - side, stroke.sampleY - side / 2));
+                if (smudgePatch.width !== side) smudgePatch.width = smudgePatch.height = side;
+                var patch = smudgePatch.getContext('2d');
+                patch.clearRect(0, 0, side, side);
+                patch.drawImage(stroke.layer.canvas, sx, sy, side, side, 0, 0, side, side);
+                var layerContext = stroke.layer.ctx;
+                layerContext.globalAlpha = 0.28 * stroke.opacity;
+                layerContext.drawImage(smudgePatch, sx + dx, sy + dy);
+                layerContext.globalAlpha = 1;
+            } else {
+                var ctx = strokeCanvas.getContext('2d');
+                if (stroke.stamp) {
+                    size = Math.max(1.25, size);
+                    ctx.drawImage(stroke.stamp, x - size / 2, y - size / 2, size, size);
+                } else {
+                    ctx.fillRect(x + (Math.random() - 0.5) * size, y + (Math.random() - 0.5) * size, 1, 1);
                 }
             }
-            ctx.restore();
+            stroke.sampleX = x;
+            stroke.sampleY = y;
         }
         function softBrushStamp(brush, hex) {
             var key = brush + hex;
