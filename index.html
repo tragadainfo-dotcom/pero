@@ -349,12 +349,14 @@
         button:disabled { cursor: default; }
         h2, h3, h4, p { margin: 0; }
         h2, h3, h4 { font-size: inherit; }
-        header { padding-left: 12px; padding-right: 12px; }
-        header > div { min-width: 0; }
-        header > div:first-child, header > div:last-child { flex-shrink: 0; }
-        header button { min-width: 36px; min-height: 36px; }
-        header button > .icon { vertical-align: middle; }
-        #project-title-display { min-width: 0; min-height: 0; }
+        #toolbar { height: auto; padding: 4px 12px; flex-wrap: wrap; }
+        #toolbar-actions { flex: 0 0 auto; }
+        #toolbar-project { flex: 1 1 0; min-width: 0; justify-content: flex-end; }
+        #toolbar-project > .flex-col { min-width: 0; overflow: hidden; }
+        #toolbar-tools { flex: 0 0 100%; justify-content: center; padding: 4px 0 2px; }
+        #toolbar button { min-width: 36px; min-height: 36px; flex-shrink: 0; }
+        #toolbar button > .icon { vertical-align: middle; }
+        #toolbar #project-title-display { min-width: 0; min-height: 0; flex-shrink: 1; }
         #workspace { padding: 0 14px 0 76px; }
         #canvas-wrapper { flex: 0 0 auto; width: 100%; max-width: 820px; height: 55vh; touch-action: none; }
         #drawing-display { display: block; width: 100%; height: 100%; }
@@ -363,21 +365,24 @@
         .icon-library { position: absolute; width: 0; height: 0; overflow: hidden; }
         .-translate-x-1\/2.-translate-y-1\/2 { transform: translate(-50%,-50%); }
         .hidden { display: none !important; }
-        #brushes-panel, #layers-panel, #color-panel { max-width: calc(100% - 32px); max-height: calc(100% - 80px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
-        #brush-controls input { height: 24px; }
-        #brush-controls .flex.flex-col > input { margin-top: 0; }
+        #brushes-panel, #layers-panel, #color-panel { position: absolute; top: 8px; max-width: calc(100% - 32px); max-height: calc(100% - 16px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+        .brush-slider { position: relative; width: 40px; height: 112px; cursor: ns-resize; touch-action: none; }
+        .brush-slider:focus { outline: 2px solid #818cf8; border-radius: 6px; }
+        .brush-slider-track { position: absolute; left: 15px; top: 0; bottom: 0; width: 10px; }
+        .brush-slider-track > div { position: absolute; bottom: 0; left: 0; }
         #sv-picker, #hue-slider { touch-action: none; }
         #sv-picker:focus, #hue-slider:focus { outline: 2px solid #818cf8; }
         #workspace-status { white-space: nowrap; max-width: calc(100% - 24px); }
         #current-tool-label > span { margin-right: 6px; }
         #toast { text-align: center; max-width: calc(100% - 24px); }
-        #gallery-grid { display: flex; flex-wrap: wrap; align-content: flex-start; margin-right: -6px; min-height: 0; }
-        .gallery-card { flex: 0 0 100%; min-width: 0; margin-bottom: 12px; }
+        #gallery-modal { display: block; padding: 0; }
+        #gallery-screen { position: absolute; top: 0; right: 0; bottom: 0; left: 0; max-width: none; }
+        #gallery-grid { display: block; flex: 1 1 auto; min-height: 0; }
+        .gallery-card { display: inline-flex; vertical-align: top; width: 100%; min-width: 0; margin-bottom: 12px; }
         .gallery-card .project-cover { display: block; text-align: left; }
         .project-cover img { position: absolute; top: 0; left: 0; }
         .gallery-card .project-name { min-width: 0; }
-        #gallery-modal > div { max-height: calc(100vh - 48px); }
-        #gallery-modal > div > :first-child { flex-shrink: 0; }
+        #gallery-screen > :first-child { flex-shrink: 0; }
         #palette-swatches { margin: 0; }
         #palette-swatches > button { width: calc(16.666% - 4px); margin: 2px; }
         #recent-colors > button { margin: 2px; }
@@ -392,26 +397,25 @@
             .hidden.sm\:inline { display: inline !important; }
             button > svg + span.sm\:inline { margin-left: 6px; }
             #workspace { padding-left: 94px; padding-right: 26px; }
-            .gallery-card { flex-basis: calc(50% - 12px); margin-right: 12px; }
+            .brush-slider { height: 144px; }
+            .gallery-card { width: calc(50% - 12px); margin-right: 12px; }
         }
         @media (min-width: 768px) {
             .hidden.md\:inline { display: inline !important; }
             button > svg + span.md\:inline { margin-left: 6px; }
         }
-        @media (min-width: 1024px) {
-            .gallery-card { flex-basis: calc(33.333% - 12px); }
+        @media (min-width: 1100px) {
+            .gallery-card { width: calc(33.333% - 12px); }
         }
         @media (max-width: 639px) {
-            header { flex-wrap: wrap; height: auto !important; min-height: 56px; padding: 3px 8px; }
-            header > div:nth-child(2) { order: 3; width: 100%; justify-content: center; }
-            header button { min-height: 34px; min-width: 34px; }
+            #toolbar { padding: 3px 6px; }
+            #toolbar button { min-height: 34px; min-width: 34px; }
+            #toolbar-actions > .toolbar-divider { display: none; }
             #workspace { padding-left: 62px; padding-right: 10px; }
-            #brushes-panel, #layers-panel, #color-panel { top: 90px; max-height: calc(100% - 100px); }
             #brush-controls { left: 6px; }
         }
         @media (max-height: 600px) {
-            #brush-controls .h-28 { height: 80px; }
-            #brush-controls input { width: 80px; }
+            .brush-slider { height: 80px; }
         }
     </style>
 </head>
@@ -453,9 +457,9 @@
     </svg>
 
     <!-- ВЕРХНЯЯ ПАНЕЛЬ ИНСТРУМЕНТОВ (TOP TOOLBAR) -->
-    <header class="h-14 px-3 sm:px-5 flex items-center justify-between bg-[#18181b]/95 border-b border-white/10 z-30 shrink-0">
+    <header id="toolbar" class="flex items-center bg-[#18181b]/95 border-b border-white/10 z-30 shrink-0">
         <!-- Левая группа: Галерея, Сохранить, Действия -->
-        <div class="flex items-center gap-1 sm:gap-2">
+        <div id="toolbar-actions" class="flex items-center gap-1 sm:gap-2">
             <button onclick="openGalleryModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/30 active:scale-95 transition text-sm font-medium text-indigo-200" title="Открыть галерею проектов">
                 <svg class="w-4 h-4 text-indigo-400 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-layout-grid"></use></svg>
                 <span class="hidden sm:inline">Галерея</span>
@@ -466,7 +470,7 @@
                 <span class="hidden md:inline">Сохранить</span>
             </button>
 
-            <div class="h-5 w-[1px] bg-white/10 mx-0.5"></div>
+            <div class="toolbar-divider h-5 w-[1px] bg-white/10 mx-0.5"></div>
 
             <!-- Очистить / Экспорт -->
             <button onclick="openClearModal()" class="p-2 rounded-xl hover:bg-white/10 text-zinc-300 transition active:scale-95" title="Очистить активный слой">
@@ -477,8 +481,8 @@
             </button>
         </div>
 
-        <!-- Центр: Название холста, статус сохранения и Отмена/Повтор -->
-        <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Название холста, статус сохранения и Отмена/Повтор -->
+        <div id="toolbar-project" class="flex items-center gap-2 sm:gap-3">
             <button id="btn-undo" onclick="undo()" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-30 text-zinc-200 transition active:scale-95" title="Отменить действие">
                 <svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-undo-2"></use></svg>
             </button>
@@ -497,7 +501,7 @@
         </div>
 
         <!-- Правая группа: Кисть, Заливка, Палец, Ластик, Слои, Цвет -->
-        <div class="flex items-center gap-1 sm:gap-2">
+        <div id="toolbar-tools" class="flex items-center gap-1 sm:gap-2">
             <!-- Кисть -->
             <button id="tool-brush" onclick="handleBrushClick()" class="tool-btn active-tool p-2.5 rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 transition active:scale-95 relative" title="Кисть (Нажмите еще раз для выбора кистей)">
                 <svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-paintbrush"></use></svg>
@@ -539,14 +543,10 @@
             <!-- Размер кисти -->
             <div class="flex flex-col items-center gap-1.5 w-full">
                 <span id="size-value-label" class="text-[10px] font-bold text-indigo-300">12px</span>
-                <div class="relative h-28 sm:h-36 w-6 flex items-center justify-center">
-                    <div id="size-track-fill" class="w-2.5 bg-zinc-700/80 rounded-full h-full relative overflow-hidden flex flex-col justify-end">
-                        <div id="size-fill-bar" class="w-full bg-indigo-500 rounded-full transition-all duration-75" style="height: 20%;"></div>
+                <div id="brush-size-slider" class="brush-slider" role="slider" tabindex="0" aria-label="Размер кисти" aria-orientation="vertical" aria-valuemin="1" aria-valuemax="100" aria-valuenow="12">
+                    <div class="brush-slider-track bg-zinc-700/80 rounded-full overflow-hidden">
+                        <div id="size-fill-bar" class="w-full bg-indigo-500 rounded-full" style="height: 12%;"></div>
                     </div>
-                    <!-- Невидимый вертикальный ползунок для управления -->
-                    <input type="range" id="brush-size-slider" aria-label="Размер кисти" min="1" max="100" value="12" 
-                        class="absolute w-28 sm:w-36 -rotate-90 opacity-0 cursor-pointer"
-                        oninput="updateBrushSize(this.value)">
                 </div>
                 <svg class="w-3.5 h-3.5 text-zinc-400 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-circle-dot"></use></svg>
             </div>
@@ -559,13 +559,10 @@
             <!-- Непрозрачность кисти -->
             <div class="flex flex-col items-center gap-1.5 w-full">
                 <svg class="w-3.5 h-3.5 text-zinc-400 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-droplet"></use></svg>
-                <div class="relative h-28 sm:h-36 w-6 flex items-center justify-center">
-                    <div class="w-2.5 bg-zinc-700/80 rounded-full h-full relative overflow-hidden flex flex-col justify-end">
-                        <div id="opacity-fill-bar" class="w-full bg-emerald-400 rounded-full transition-all duration-75" style="height: 100%;"></div>
+                <div id="brush-opacity-slider" class="brush-slider" role="slider" tabindex="0" aria-label="Непрозрачность кисти" aria-orientation="vertical" aria-valuemin="5" aria-valuemax="100" aria-valuenow="100">
+                    <div class="brush-slider-track bg-zinc-700/80 rounded-full overflow-hidden">
+                        <div id="opacity-fill-bar" class="w-full bg-emerald-400 rounded-full" style="height: 100%;"></div>
                     </div>
-                    <input type="range" id="brush-opacity-slider" aria-label="Непрозрачность кисти" min="5" max="100" value="100" 
-                        class="absolute w-28 sm:w-36 -rotate-90 opacity-0 cursor-pointer"
-                        oninput="updateBrushOpacity(this.value)">
                 </div>
                 <span id="opacity-value-label" class="text-[10px] font-bold text-emerald-300">100%</span>
             </div>
@@ -720,7 +717,7 @@
 
     <!-- МОДАЛЬНОЕ ОКНО: ВНУТРЕННЯЯ ГАЛЕРЕЯ ПРОЕКТОВ -->
     <div id="gallery-modal" role="dialog" aria-modal="true" aria-label="Галерея проектов" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
-        <div class="glass-panel rounded-3xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden popover-enter border border-white/15">
+        <div id="gallery-screen" class="glass-panel flex flex-col overflow-hidden">
             <!-- Шапка галереи -->
             <div class="px-5 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-[#18181b]/90">
                 <div class="flex items-center gap-3">
@@ -1031,6 +1028,8 @@
             renderRecentColors();
             renderPaletteSwatches('cyberpunk');
             setupCanvasInput();
+            setupBrushSlider('brush-size-slider', updateBrushSize);
+            setupBrushSlider('brush-opacity-slider', updateBrushOpacity);
             setupColorPickerEvents();
             updateColorPicker();
             setTool('brush');
@@ -2059,6 +2058,34 @@
                     renderBrushList();
                 };
                 list.appendChild(button);
+            });
+        }
+        function setupBrushSlider(id, update) {
+            var slider = byId(id);
+            var min = Number(slider.getAttribute('aria-valuemin'));
+            var max = Number(slider.getAttribute('aria-valuemax'));
+            function setValue(value) {
+                value = Math.max(min, Math.min(max, value));
+                slider.setAttribute('aria-valuenow', value);
+                update(value);
+            }
+            function fromPoint(point) {
+                var bounds = slider.getBoundingClientRect();
+                var fraction = (bounds.bottom - point.clientY) / bounds.height;
+                setValue(Math.round(min + fraction * (max - min)));
+            }
+            setupDrag(slider, fromPoint, fromPoint, function () {});
+            slider.addEventListener('keydown', function (event) {
+                var value = Number(slider.getAttribute('aria-valuenow'));
+                switch (event.key) {
+                    case 'ArrowUp': case 'Up': case 'ArrowRight': case 'Right': value += 1; break;
+                    case 'ArrowDown': case 'Down': case 'ArrowLeft': case 'Left': value -= 1; break;
+                    case 'Home': value = min; break;
+                    case 'End': value = max; break;
+                    default: return;
+                }
+                event.preventDefault();
+                setValue(value);
             });
         }
         function updateBrushSize(value) {
