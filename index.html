@@ -856,38 +856,55 @@
     </div>
 
     <script>
+        (function () {
+            var status = document.getElementById('startup-status');
+            function starting() { return !status.classList.contains('hidden'); }
+            window.peroStartupError = function (error, line) {
+                if (!starting()) return;
+                var message = error && error.message ? error.message : String(error);
+                status.textContent = 'Ошибка запуска: ' + message + (line ? ' (строка ' + line + ')' : '');
+            };
+            window.addEventListener('error', function (event) {
+                if (event.message) window.peroStartupError(event.message, event.lineno);
+            });
+            setTimeout(function () {
+                if (starting() && status.textContent === 'Загрузка рисунка…') {
+                    status.textContent = 'Редактор не запустился. Обновите страницу.';
+                }
+            }, 12000);
+        }());
+    </script>
+    <script>
         'use strict';
-
-        const DB_NAME = 'ArtStudioTabletDB';
-        const STORE_NAME = 'projects';
-        const HISTORY_LIMIT = 9;
-        const byId = id => document.getElementById(id);
-        const canvasWrapper = byId('canvas-wrapper');
-        const workspace = byId('workspace');
-        const displayCanvas = byId('drawing-display');
-        const displayContext = displayCanvas.getContext('2d');
-        let displayFrame = null;
-        const brushCursor = byId('brush-cursor');
-        const previewCanvas = document.createElement('canvas');
-        const stampCanvas = document.createElement('canvas');
-        const temporaryProjects = Object.create(null);
-        let stampKey = '';
-        let database;
-        let sessionOnly = false;
-        let autoSaveTimer;
-        let writeQueue = Promise.resolve();
-        let galleryVersion = 0;
-        let lastId = 0;
-        let toastTimer;
-        let dirty = false;
-        let busy = true;
-        let drawing = false;
-        let lastPoint;
-        let pendingOpacity = false;
-        let activeDrag = null;
-        let lastTouch = 0;
-
-        const state = {
+        var DB_NAME = 'ArtStudioTabletDB';
+        var STORE_NAME = 'projects';
+        var HISTORY_LIMIT = 9;
+        var byId = function (id) { return document.getElementById(id); };
+        var canvasWrapper = byId('canvas-wrapper');
+        var workspace = byId('workspace');
+        var displayCanvas = byId('drawing-display');
+        var displayContext = displayCanvas.getContext('2d');
+        var displayFrame = null;
+        var brushCursor = byId('brush-cursor');
+        var previewCanvas = document.createElement('canvas');
+        var stampCanvas = document.createElement('canvas');
+        var temporaryProjects = Object.create(null);
+        var stampKey = '';
+        var database;
+        var sessionOnly = false;
+        var autoSaveTimer;
+        var writeQueue = Promise.resolve();
+        var galleryVersion = 0;
+        var lastId = 0;
+        var toastTimer;
+        var dirty = false;
+        var busy = true;
+        var drawing = false;
+        var lastPoint;
+        var pendingOpacity = false;
+        var activeDrag = null;
+        var lastTouch = 0;
+        var state = {
             projectId: null,
             projectTitle: '',
             canvasWidth: 820,
@@ -906,60 +923,56 @@
             renameTargetId: null,
             selectedPreset: { width: 820, height: 580 }
         };
-
-        const BRUSHES = [
+        var BRUSHES = [
             { id: 'pencil', name: 'Карандаш (6B)', desc: 'Текстурный мягкий штрих для набросков', icon: 'pencil', alpha: 0.75 },
             { id: 'ink', name: 'Чернильная ручка', desc: 'Чёткий гладкий контур без размытия', icon: 'pen-tool', alpha: 1 },
             { id: 'watercolor', name: 'Акварель', desc: 'Полупрозрачные наложения с мягким краем', icon: 'droplets', alpha: 0.35 },
             { id: 'airbrush', name: 'Аэрограф', desc: 'Мягкое распыление для теней и свечения', icon: 'spray-can', alpha: 0.25 },
             { id: 'marker', name: 'Маркер', desc: 'Плотный полупрозрачный цвет для скетчей', icon: 'highlighter', alpha: 0.65 }
         ];
-        const PALETTES = {
+        var PALETTES = {
             cyberpunk: ['#FF007F', '#7928CA', '#00DFD8', '#0070F3', '#F5A623', '#111827', '#38BDF8', '#F43F5E', '#A855F7', '#22D3EE', '#FACC15', '#1E1B4B'],
             pastel: ['#FECDD3', '#FDE68A', '#A7F3D0', '#BFDBFE', '#DDD6FE', '#FBCFE8', '#FED7AA', '#CCFBF1', '#E0E7FF', '#FAE8FF', '#F3F4F6', '#9CA3AF'],
             skintones: ['#FFDFC4', '#F0D5BE', '#EECEB3', '#E1B899', '#E5C298', '#FFDCB2', '#E5B887', '#E5A073', '#E79E6D', '#DB9065', '#CE967C', '#8D5524'],
             nature: ['#14532D', '#166534', '#22C55E', '#84CC16', '#FEF08A', '#78350F', '#92400E', '#D97706', '#0284C7', '#38BDF8', '#E0F2FE', '#F8FAFC']
         };
-        const BLENDS = {
+        var BLENDS = {
             'source-over': 'Обычный', multiply: 'Умножение', screen: 'Экран', overlay: 'Перекрытие', 'color-dodge': 'Осветление'
         };
-
         function newId(prefix) {
             lastId = Math.max(lastId + 1, Date.now());
             return prefix + lastId + '_' + Math.random().toString(36).slice(2, 8);
         }
-
         function openDatabase() {
-            return new Promise((resolve, reject) => {
-                let request;
+            return new Promise(function (resolve, reject) {
+                var request;
                 try {
                     request = window.indexedDB.open(DB_NAME, 1);
-                } catch (error) {
+                }
+                catch (error) {
                     reject(error);
                     return;
                 }
-                request.onupgradeneeded = () => {
-                    const db = request.result;
+                request.onupgradeneeded = function () {
+                    var db = request.result;
                     if (!db.objectStoreNames.contains(STORE_NAME)) {
                         db.createObjectStore(STORE_NAME, { keyPath: 'id' });
                     }
                 };
-                request.onsuccess = () => resolve(request.result);
-                request.onerror = () => reject(request.error);
-                request.onblocked = () => reject(new Error('IndexedDB blocked'));
+                request.onsuccess = function () { return resolve(request.result); };
+                request.onerror = function () { return reject(request.error); };
+                request.onblocked = function () { return reject(new Error('IndexedDB blocked')); };
             });
         }
-
         function transact(mode, operation) {
-            return new Promise((resolve, reject) => {
-                const transaction = database.transaction(STORE_NAME, mode);
-                let result;
-                transaction.oncomplete = () => resolve(result);
-                transaction.onabort = transaction.onerror = () => reject(transaction.error);
-                operation(transaction.objectStore(STORE_NAME), value => { result = value; });
+            return new Promise(function (resolve, reject) {
+                var transaction = database.transaction(STORE_NAME, mode);
+                var result;
+                transaction.oncomplete = function () { return resolve(result); };
+                transaction.onabort = transaction.onerror = function () { return reject(transaction.error); };
+                operation(transaction.objectStore(STORE_NAME), function (value) { result = value; });
             });
         }
-
         function projectSummary(project) {
             return {
                 id: project.id, title: project.title, updatedAt: project.updatedAt,
@@ -967,53 +980,52 @@
                 layerCount: project.layers.length
             };
         }
-
         function dbGetAllProjects() {
-            const temporary = Object.keys(temporaryProjects).map(id => projectSummary(temporaryProjects[id]));
-            const read = sessionOnly ? Promise.resolve([]) : transact('readonly', (store, setResult) => {
-                    const projects = [];
-                    const cursor = store.openCursor();
-                    cursor.onsuccess = () => {
-                        if (cursor.result) {
-                            projects.push(projectSummary(cursor.result.value));
-                            cursor.result.continue();
-                        } else {
-                            setResult(projects);
-                        }
-                    };
-                });
-            return read.catch(error => {
-                if (!temporary.length) throw error;
+            var temporary = Object.keys(temporaryProjects).map(function (id) { return projectSummary(temporaryProjects[id]); });
+            var read = sessionOnly ? Promise.resolve([]) : transact('readonly', function (store, setResult) {
+                var projects = [];
+                var cursor = store.openCursor();
+                cursor.onsuccess = function () {
+                    if (cursor.result) {
+                        projects.push(projectSummary(cursor.result.value));
+                        cursor.result.continue();
+                    }
+                    else {
+                        setResult(projects);
+                    }
+                };
+            });
+            return read.catch(function (error) {
+                if (!temporary.length)
+                    throw error;
                 return [];
-            }).then(projects => projects.filter(project => !temporaryProjects[project.id])
-                .concat(temporary).sort((a, b) => b.updatedAt - a.updatedAt));
+            }).then(function (projects) { return projects.filter(function (project) { return !temporaryProjects[project.id]; })
+                .concat(temporary).sort(function (a, b) { return b.updatedAt - a.updatedAt; }); });
         }
-
         function dbGetProject(id) {
-            if (sessionOnly || temporaryProjects[id]) return Promise.resolve(temporaryProjects[id]);
-            return transact('readonly', (store, setResult) => {
-                const request = store.get(id);
-                request.onsuccess = () => setResult(request.result);
+            if (sessionOnly || temporaryProjects[id])
+                return Promise.resolve(temporaryProjects[id]);
+            return transact('readonly', function (store, setResult) {
+                var request = store.get(id);
+                request.onsuccess = function () { return setResult(request.result); };
             });
         }
-
         function dbSaveProject(project) {
-            const keepTemporary = () => {
+            var keepTemporary = function () {
                 temporaryProjects[project.id] = project;
                 return false;
             };
-            if (sessionOnly) return Promise.resolve(keepTemporary());
-            return transact('readwrite', store => store.put(project)).then(() => {
+            if (sessionOnly)
+                return Promise.resolve(keepTemporary());
+            return transact('readwrite', function (store) { return store.put(project); }).then(function () {
                 delete temporaryProjects[project.id];
                 return true;
             }, keepTemporary);
         }
-
         function dbDeleteProject(id) {
-            const remove = sessionOnly ? Promise.resolve() : transact('readwrite', store => store.delete(id));
-            return remove.then(() => { delete temporaryProjects[id]; });
+            var remove = sessionOnly ? Promise.resolve() : transact('readwrite', function (store) { return store.delete(id); });
+            return remove.then(function () { delete temporaryProjects[id]; });
         }
-
         function initApp() {
             renderBrushList();
             renderRecentColors();
@@ -1023,52 +1035,53 @@
             updateColorPicker();
             setTool('brush');
             updateBrushSize(12);
-
             fitCanvas();
-            let startupTimer;
-            const projects = openDatabase().then(db => {
+            var startupTimer;
+            var projects = openDatabase().then(function (db) {
                 if (sessionOnly) {
                     db.close();
                     return [];
                 }
                 database = db;
-                return dbGetAllProjects().then(list => {
+                return dbGetAllProjects().then(function (list) {
                     return list.length ? dbGetProject(list[0].id) : null;
                 });
             });
-            const startupLimit = new Promise((resolve, reject) => {
-                startupTimer = setTimeout(() => reject(new Error('IndexedDB startup timeout')), 3500);
+            var startupLimit = new Promise(function (resolve, reject) {
+                startupTimer = setTimeout(function () { return reject(new Error('IndexedDB startup timeout')); }, 3500);
             });
-            Promise.race([projects, startupLimit]).catch(() => {
+            return Promise.race([projects, startupLimit]).catch(function () {
                 sessionOnly = true;
                 showToast('Постоянное хранилище недоступно. Рисунки сохраняются до закрытия страницы.');
                 return null;
-            }).then(project => {
+            }).then(function (project) {
                 clearTimeout(startupTimer);
-                if (project) return loadProjectFromData(project);
+                if (project)
+                    return loadProjectFromData(project);
                 createInitialDemoProject();
-            }).catch(() => {
+            }).catch(function () {
                 showToast('Последний рисунок не открылся. Остальные проекты доступны в галерее.');
                 return createBlankProject('Без названия', 820, 580, false);
-            }).then(() => { busy = false; });
+            }).then(function () { busy = false; });
         }
-
         function setSaveStatus(status) {
-            const badge = byId('save-status-badge');
-            const icons = { saving: 'loader-2', saved: 'check-circle-2', temporary: 'warning', error: 'warning' };
-            const messages = {
+            var badge = byId('save-status-badge');
+            var icons = { saving: 'loader-2', saved: 'check-circle-2', temporary: 'warning', error: 'warning' };
+            var messages = {
                 saving: 'Сохранение…', saved: 'Все слои сохранены в галерее',
                 temporary: 'Сохранено до закрытия страницы', error: 'Не удалось сохранить проект'
             };
-            const colors = { saving: 'text-amber-400 animate-spin', saved: 'text-emerald-400', temporary: 'text-amber-400', error: 'text-rose-400' };
+            var colors = { saving: 'text-amber-400 animate-spin', saved: 'text-emerald-400', temporary: 'text-amber-400', error: 'text-rose-400' };
             badge.innerHTML = icon(icons[status], 'w-3 h-3 ' + colors[status]);
             badge.title = messages[status];
             badge.setAttribute('aria-label', messages[status]);
         }
-
-        function compose(ctx, width, height, offsetX = 0, offsetY = 0) {
-            state.layers.forEach(layer => {
-                if (!layer.visible) return;
+        function compose(ctx, width, height, offsetX, offsetY) {
+            if (offsetX === void 0) { offsetX = 0; }
+            if (offsetY === void 0) { offsetY = 0; }
+            state.layers.forEach(function (layer) {
+                if (!layer.visible)
+                    return;
                 ctx.globalAlpha = layer.opacity / 100;
                 ctx.globalCompositeOperation = layer.blendMode;
                 ctx.drawImage(layer.canvas, offsetX, offsetY, width, height);
@@ -1076,145 +1089,156 @@
             ctx.globalAlpha = 1;
             ctx.globalCompositeOperation = 'source-over';
         }
-
         function generateCompositePreview() {
-            const scale = 256 / Math.max(state.canvasWidth, state.canvasHeight);
+            var scale = 256 / Math.max(state.canvasWidth, state.canvasHeight);
             previewCanvas.width = Math.round(state.canvasWidth * scale);
             previewCanvas.height = Math.round(state.canvasHeight * scale);
-            const ctx = previewCanvas.getContext('2d');
+            var ctx = previewCanvas.getContext('2d');
             compose(ctx, previewCanvas.width, previewCanvas.height);
             ctx.globalCompositeOperation = 'destination-over';
             ctx.fillStyle = '#29292e';
             ctx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
             return previewCanvas.toDataURL('image/jpeg', 0.7);
         }
-
         function scheduleAutoSave() {
             dirty = true;
             setSaveStatus('saving');
             clearTimeout(autoSaveTimer);
-            autoSaveTimer = setTimeout(() => saveCurrentProject(), 800);
+            autoSaveTimer = setTimeout(function () { return saveCurrentProject(); }, 800);
         }
-
-        function saveCurrentProject(showNotification = false) {
-            if (drawing || !state.projectId) return Promise.resolve(false);
+        function saveCurrentProject(showNotification) {
+            if (showNotification === void 0) { showNotification = false; }
+            if (drawing || !state.projectId)
+                return Promise.resolve(false);
             clearTimeout(autoSaveTimer);
-            if (!dirty && !showNotification) return writeQueue.then(() => true);
-            const id = state.projectId;
-            const title = state.projectTitle;
-            let record;
+            if (!dirty && !showNotification)
+                return writeQueue.then(function () { return true; });
+            var id = state.projectId;
+            var title = state.projectTitle;
+            var record;
             try {
                 record = {
-                    id, title, width: state.canvasWidth, height: state.canvasHeight,
+                    id: id,
+                    title: title,
+                    width: state.canvasWidth, height: state.canvasHeight,
                     updatedAt: Date.now(), previewUrl: generateCompositePreview(),
                     layers: state.layers.map(serializeLayer), activeLayerId: state.activeLayerId
                 };
-            } catch (error) {
+            }
+            catch (error) {
                 reportSaveError();
                 return Promise.resolve(false);
             }
             dirty = false;
             setSaveStatus('saving');
-            const write = writeQueue.then(() => dbSaveProject(record)).then(persisted => {
+            var write = writeQueue.then(function () { return dbSaveProject(record); }).then(function (persisted) {
                 if (state.projectId === id && !dirty && writeQueue === write) {
                     setSaveStatus(persisted ? 'saved' : 'temporary');
                 }
-                if (!persisted && showNotification) showToast('Сохранено до закрытия страницы');
-                if (persisted && showNotification) showToast('Проект «' + title + '» сохранён');
+                if (!persisted && showNotification)
+                    showToast('Сохранено до закрытия страницы');
+                if (persisted && showNotification)
+                    showToast('Проект «' + title + '» сохранён');
                 return true;
-            }).catch(() => {
-                if (state.projectId === id && writeQueue === write) reportSaveError();
+            }).catch(function () {
+                if (state.projectId === id && writeQueue === write)
+                    reportSaveError();
                 return false;
             });
             writeQueue = write;
             return write;
         }
-
         function reportSaveError() {
             dirty = true;
             setSaveStatus('error');
             showToast('Не удалось сохранить проект. Попробуйте сохранить ещё раз.');
         }
-
         function releaseCanvas(canvas) {
             canvas.width = canvas.height = 1;
         }
-
-        function createLayer(name, width = state.canvasWidth, height = state.canvasHeight) {
-            const canvas = document.createElement('canvas');
+        function createLayer(name, width, height) {
+            if (width === void 0) { width = state.canvasWidth; }
+            if (height === void 0) { height = state.canvasHeight; }
+            var canvas = document.createElement('canvas');
             canvas.width = width;
             canvas.height = height;
-            const ctx = canvas.getContext('2d');
+            var ctx = canvas.getContext('2d');
             ctx.lineCap = ctx.lineJoin = 'round';
-            return { id: newId('layer_'), name, canvas, ctx, visible: true, opacity: 100, blendMode: 'source-over', dataUrl: null };
+            return { id: newId('layer_'), name: name, canvas: canvas, ctx: ctx, visible: true, opacity: 100, blendMode: 'source-over', dataUrl: null };
         }
-
         function serializeLayer(layer) {
-            if (!layer.dataUrl) layer.dataUrl = layer.canvas.toDataURL('image/png');
+            if (!layer.dataUrl)
+                layer.dataUrl = layer.canvas.toDataURL('image/png');
             return {
                 id: layer.id, name: layer.name, visible: layer.visible, opacity: layer.opacity,
                 blendMode: layer.blendMode, dataUrl: layer.dataUrl
             };
         }
-
         function loadProjectFromData(project) {
             if (!project || !Array.isArray(project.layers) || !project.layers.length) {
                 return Promise.reject(new Error('Invalid project'));
             }
-            const w = project.width || 820;
-            const h = project.height || 580;
+            var w = project.width || 820;
+            var h = project.height || 580;
             if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1 || w > 1024 || h > 1024 || w * h > 1024 * 768) {
                 return Promise.reject(new Error('Invalid canvas dimensions'));
             }
-            return restoreLayers(project.layers, w, h).then(layers => {
+            return restoreLayers(project.layers, w, h).then(function (layers) {
                 applyProject(project.id, project.title, w, h, layers, project.activeLayerId);
                 saveHistorySnapshot();
                 setSaveStatus(temporaryProjects[project.id] ? 'temporary' : 'saved');
             });
         }
-
         function restoreLayers(snapshots, width, height) {
-            const created = [];
-            const layers = [];
-            const next = snapshots.reduce((previous, data) => previous.then(() => {
-                const existing = state.layers.find(layer => layer.id === data.id);
+            var created = [];
+            var layers = [];
+            var next = snapshots.reduce(function (previous, data) { return previous.then(function () {
+                var existing = state.layers.find(function (layer) { return layer.id === data.id; });
                 if (existing && existing.dataUrl === data.dataUrl && existing.canvas.width === width && existing.canvas.height === height) {
                     layers.push(Object.assign({}, existing, data));
                     return;
                 }
-                return new Promise((resolve, reject) => {
-                    const img = new Image();
-                    img.onload = () => {
+                return new Promise(function (resolve, reject) {
+                    var img = new Image();
+                    var fail = function () {
+                        clearTimeout(imageTimer);
+                        img.onload = img.onerror = null;
+                        reject(new Error('Could not decode layer'));
+                    };
+                    var imageTimer = setTimeout(fail, 2500);
+                    img.onload = function () {
+                        clearTimeout(imageTimer);
+                        img.onload = img.onerror = null;
                         try {
-                            const layer = createLayer(data.name, width, height);
+                            var layer = createLayer(data.name, width, height);
                             created.push(layer.canvas);
                             layer.ctx.drawImage(img, 0, 0, width, height);
                             layers.push(Object.assign(layer, data));
                             resolve();
-                        } catch (error) {
+                        }
+                        catch (error) {
                             reject(error);
                         }
                     };
-                    img.onerror = () => reject(new Error('Could not decode layer'));
+                    img.onerror = fail;
                     img.src = data.dataUrl;
                 });
-            }), Promise.resolve());
-            return next.then(() => layers, error => {
+            }); }, Promise.resolve());
+            return next.then(function () { return layers; }, function (error) {
                 created.forEach(releaseCanvas);
                 throw error;
             });
         }
-
         function replaceLayers(layers, selectedId) {
-            const kept = layers.map(layer => layer.canvas);
-            state.layers.forEach(layer => {
-                if (kept.indexOf(layer.canvas) === -1) releaseCanvas(layer.canvas);
+            var kept = layers.map(function (layer) { return layer.canvas; });
+            state.layers.forEach(function (layer) {
+                if (kept.indexOf(layer.canvas) === -1)
+                    releaseCanvas(layer.canvas);
             });
             state.layers = layers;
-            selectLayer(layers.some(layer => layer.id === selectedId) ? selectedId : layers[layers.length - 1].id);
+            selectLayer(layers.some(function (layer) { return layer.id === selectedId; }) ? selectedId : layers[layers.length - 1].id);
             refreshLayers();
         }
-
         function applyProject(id, title, width, height, layers, selectedId) {
             clearTimeout(autoSaveTimer);
             dirty = false;
@@ -1230,26 +1254,24 @@
             state.history = [];
             state.historyIndex = -1;
         }
-
         function fitCanvas() {
-            const style = window.getComputedStyle(workspace);
-            const availableWidth = workspace.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-            const scale = Math.max(0.01, Math.min(1, availableWidth / state.canvasWidth, (workspace.clientHeight - 36) / state.canvasHeight));
+            var style = window.getComputedStyle(workspace);
+            var availableWidth = workspace.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            var scale = Math.max(0.01, Math.min(1, availableWidth / state.canvasWidth, (workspace.clientHeight - 36) / state.canvasHeight));
             canvasWrapper.style.width = Math.floor(state.canvasWidth * scale) + 'px';
             canvasWrapper.style.height = Math.floor(state.canvasHeight * scale) + 'px';
         }
-
         function createInitialDemoProject() {
-            const layers = ['Фон', 'Покрас и Свет', 'Линии / Контур'].map(name => createLayer(name, 820, 580));
+            var layers = ['Фон', 'Покрас и Свет', 'Линии / Контур'].map(function (name) { return createLayer(name, 820, 580); });
             drawInitialArtwork(layers);
             applyProject(newId('proj_'), 'Космический Кот', 820, 580, layers);
             saveHistorySnapshot();
             dirty = true;
             return saveCurrentProject();
         }
-
-        function createBlankProject(title, width, height, persist = true) {
-            const background = createLayer('Фон', width, height);
+        function createBlankProject(title, width, height, persist) {
+            if (persist === void 0) { persist = true; }
+            var background = createLayer('Фон', width, height);
             background.ctx.fillStyle = '#FFFFFF';
             background.ctx.fillRect(0, 0, width, height);
             applyProject(newId('proj_'), title, width, height, [background, createLayer('Слой 1', width, height)]);
@@ -1261,248 +1283,235 @@
             }
             return saveCurrentProject();
         }
-
         function runProjectAction(action) {
-            if (busy || drawing) return Promise.resolve();
+            if (busy || drawing)
+                return Promise.resolve();
             busy = true;
-            return Promise.resolve().then(action).catch(() => {
+            return Promise.resolve().then(action).catch(function () {
                 showToast('Операция с проектом не выполнена');
-            }).then(() => { busy = false; });
+            }).then(function () { busy = false; });
         }
-
         function openGalleryModal() {
-            return runProjectAction(() => saveCurrentProject().then(() => {
+            return runProjectAction(function () { return saveCurrentProject().then(function () {
                 closeAllPanels();
                 byId('gallery-modal').classList.remove('hidden');
                 return renderGalleryGrid();
-            }));
+            }); });
         }
-
         function closeGalleryModal() {
             galleryVersion++;
             byId('gallery-modal').classList.add('hidden');
         }
-
-        function icon(name, classes = '') {
+        function icon(name, classes) {
+            if (classes === void 0) { classes = ''; }
             return '<svg class="' + classes + ' icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-' + name + '"></use></svg>';
         }
-
         function renderGalleryGrid() {
-            const grid = byId('gallery-grid');
-            const version = ++galleryVersion;
+            var grid = byId('gallery-grid');
+            var version = ++galleryVersion;
             grid.innerHTML = '<div class="col-span-full text-center py-8 text-xs text-zinc-400">Загрузка галереи…</div>';
-            return dbGetAllProjects().then(projects => {
-                if (version !== galleryVersion) return;
+            return dbGetAllProjects().then(function (projects) {
+                if (version !== galleryVersion)
+                    return;
                 grid.innerHTML = '';
                 if (!projects.length) {
                     grid.innerHTML = '<div class="col-span-full text-center py-12">' + icon('image', 'w-10 h-10 text-zinc-600 mb-2') +
                         '<p class="text-sm text-zinc-300">В галерее пока нет рисунков</p></div>';
                     return;
                 }
-                projects.forEach(project => {
-                    const current = project.id === state.projectId;
-                    const card = document.createElement('div');
+                projects.forEach(function (project) {
+                    var current = project.id === state.projectId;
+                    var card = document.createElement('div');
                     card.className = 'gallery-card group rounded-2xl overflow-hidden bg-[#1e1e23] border flex flex-col ' +
                         (current ? 'border-indigo-500' : 'border-white/10');
-                    card.innerHTML = `
-                        <button class="project-cover relative aspect-[16/11] w-full checkerboard overflow-hidden">
-                            <img class="w-full h-full object-contain" alt="">
-                            ${current ? '<span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full text-[10px] bg-indigo-600 text-white">Открыт сейчас</span>' : ''}
-                            <span class="project-info absolute bottom-2 right-2 px-2 py-0.5 rounded-md text-[10px] bg-black/75 text-zinc-200"></span>
-                        </button>
-                        <div class="p-3.5 flex items-center justify-between gap-2 bg-[#18181b]">
-                            <button class="project-name overflow-hidden text-left">
-                                <h4 class="text-sm font-semibold text-white truncate"></h4>
-                                <span class="text-[11px] text-zinc-400"></span>
-                            </button>
-                            <div class="flex items-center gap-1 shrink-0">
-                                <button class="rename p-1.5 rounded-lg hover:bg-white/10 text-zinc-400" title="Переименовать">${icon('edit-3', 'w-4 h-4')}</button>
-                                <button class="duplicate p-1.5 rounded-lg hover:bg-white/10 text-zinc-400" title="Дублировать проект">${icon('copy', 'w-4 h-4')}</button>
-                                <button class="remove p-1.5 rounded-lg hover:bg-rose-500/20 text-zinc-400" title="Удалить проект">${icon('trash', 'w-4 h-4')}</button>
-                            </div>
-                        </div>`;
-                    const cover = card.querySelector('.project-cover');
-                    const name = card.querySelector('.project-name');
+                    card.innerHTML = "\n                <button class=\"project-cover relative aspect-[16/11] w-full checkerboard overflow-hidden\">\n                    <img class=\"w-full h-full object-contain\" alt=\"\">\n                    ".concat(current ? '<span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full text-[10px] bg-indigo-600 text-white">Открыт сейчас</span>' : '', "\n                    <span class=\"project-info absolute bottom-2 right-2 px-2 py-0.5 rounded-md text-[10px] bg-black/75 text-zinc-200\"></span>\n                </button>\n                <div class=\"p-3.5 flex items-center justify-between gap-2 bg-[#18181b]\">\n                    <button class=\"project-name overflow-hidden text-left\">\n                        <h4 class=\"text-sm font-semibold text-white truncate\"></h4>\n                        <span class=\"text-[11px] text-zinc-400\"></span>\n                    </button>\n                    <div class=\"flex items-center gap-1 shrink-0\">\n                        <button class=\"rename p-1.5 rounded-lg hover:bg-white/10 text-zinc-400\" title=\"\u041F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u043E\u0432\u0430\u0442\u044C\">").concat(icon('edit-3', 'w-4 h-4'), "</button>\n                        <button class=\"duplicate p-1.5 rounded-lg hover:bg-white/10 text-zinc-400\" title=\"\u0414\u0443\u0431\u043B\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u043F\u0440\u043E\u0435\u043A\u0442\">").concat(icon('copy', 'w-4 h-4'), "</button>\n                        <button class=\"remove p-1.5 rounded-lg hover:bg-rose-500/20 text-zinc-400\" title=\"\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u043F\u0440\u043E\u0435\u043A\u0442\">").concat(icon('trash', 'w-4 h-4'), "</button>\n                    </div>\n                </div>");
+                    var cover = card.querySelector('.project-cover');
+                    var name = card.querySelector('.project-name');
                     cover.setAttribute('aria-label', 'Открыть «' + project.title + '»');
-                    if (/^data:image\/(png|jpeg);base64,/.test(project.previewUrl)) card.querySelector('img').src = project.previewUrl;
+                    if (/^data:image\/(png|jpeg);base64,/.test(project.previewUrl))
+                        card.querySelector('img').src = project.previewUrl;
                     card.querySelector('.project-info').textContent = project.layerCount + ' ' + getLayersWordRu(project.layerCount) +
                         ' • ' + (project.width || 820) + '×' + (project.height || 580);
                     name.querySelector('h4').textContent = project.title;
                     name.querySelector('span').textContent = 'Изменён: ' + new Date(project.updatedAt).toLocaleString('ru-RU', {
                         day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
                     });
-                    cover.onclick = name.onclick = () => openProjectFromGallery(project.id);
-                    card.querySelector('.rename').onclick = () => openRenameModal(project.id, project.title);
-                    card.querySelector('.duplicate').onclick = () => duplicateProjectInGallery(project.id);
-                    card.querySelector('.remove').onclick = () => deleteProjectFromGallery(project.id);
+                    cover.onclick = name.onclick = function () { return openProjectFromGallery(project.id); };
+                    card.querySelector('.rename').onclick = function () { return openRenameModal(project.id, project.title); };
+                    card.querySelector('.duplicate').onclick = function () { return duplicateProjectInGallery(project.id); };
+                    card.querySelector('.remove').onclick = function () { return deleteProjectFromGallery(project.id); };
                     grid.appendChild(card);
                 });
-            }).catch(() => {
-                if (version === galleryVersion) grid.innerHTML = '<p class="col-span-full text-center py-8 text-sm">Не удалось загрузить галерею</p>';
+            }).catch(function () {
+                if (version === galleryVersion)
+                    grid.innerHTML = '<p class="col-span-full text-center py-8 text-sm">Не удалось загрузить галерею</p>';
             });
         }
-
         function getLayersWordRu(n) {
-            if (n % 10 === 1 && n % 100 !== 11) return 'слой';
-            if (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) return 'слоя';
+            if (n % 10 === 1 && n % 100 !== 11)
+                return 'слой';
+            if (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14))
+                return 'слоя';
             return 'слоёв';
         }
-
         function openProjectFromGallery(id) {
-            return runProjectAction(() => saveCurrentProject().then(saved => {
-                if (dirty || saved === false) return;
+            return runProjectAction(function () { return saveCurrentProject().then(function (saved) {
+                if (dirty || saved === false)
+                    return;
                 return dbGetProject(id).then(loadProjectFromData).then(closeGalleryModal);
-            }));
+            }); });
         }
-
         function duplicateProjectInGallery(id) {
-            return runProjectAction(() => dbGetProject(id).then(project => {
-                if (!project) return;
-                const copy = Object.assign({}, project, { id: newId('proj_'), title: project.title + ' (Копия)', updatedAt: Date.now() });
-                return dbSaveProject(copy).then(persisted => renderGalleryGrid().then(() => {
+            return runProjectAction(function () { return dbGetProject(id).then(function (project) {
+                if (!project)
+                    return;
+                var copy = Object.assign({}, project, { id: newId('proj_'), title: project.title + ' (Копия)', updatedAt: Date.now() });
+                return dbSaveProject(copy).then(function (persisted) { return renderGalleryGrid().then(function () {
                     showToast(persisted ? 'Копия проекта создана' : 'Копия сохранена до закрытия страницы');
-                }));
-            }));
+                }); });
+            }); });
         }
-
         function deleteProjectFromGallery(id) {
-            if (busy || !window.confirm('Удалить рисунок из галереи?')) return;
-            return runProjectAction(() => writeQueue.then(() => dbDeleteProject(id)).then(() => {
-                if (id !== state.projectId) return;
+            if (busy || !window.confirm('Удалить рисунок из галереи?'))
+                return;
+            return runProjectAction(function () { return writeQueue.then(function () { return dbDeleteProject(id); }).then(function () {
+                if (id !== state.projectId)
+                    return;
                 clearTimeout(autoSaveTimer);
                 dirty = false;
-                return dbGetAllProjects().then(projects => {
-                    if (projects.length) return dbGetProject(projects[0].id).then(loadProjectFromData);
+                return dbGetAllProjects().then(function (projects) {
+                    if (projects.length)
+                        return dbGetProject(projects[0].id).then(loadProjectFromData);
                     return createBlankProject('Новый рисунок', 820, 580);
                 });
-            }).then(renderGalleryGrid).then(() => showToast('Проект удалён из галереи')));
+            }).then(renderGalleryGrid).then(function () { return showToast('Проект удалён из галереи'); }); });
         }
-
         function openNewCanvasModal() {
             byId('new-project-name').value = 'Новый рисунок';
             byId('new-canvas-modal').classList.remove('hidden');
         }
-
         function closeNewCanvasModal() {
             byId('new-canvas-modal').classList.add('hidden');
         }
-
         function selectCanvasPreset(width, height, button) {
-            state.selectedPreset = { width, height };
-            const selected = document.querySelector('.active-preset');
+            state.selectedPreset = { width: width, height: height };
+            var selected = document.querySelector('.active-preset');
             selected.classList.remove('active-preset', 'border-indigo-500', 'bg-indigo-600/20');
             selected.classList.add('border-white/10', 'bg-white/5');
             button.classList.remove('border-white/10', 'bg-white/5');
             button.classList.add('active-preset', 'border-indigo-500', 'bg-indigo-600/20');
         }
-
         function createNewProjectFromModal() {
-            const title = byId('new-project-name').value.trim() || 'Новый рисунок';
-            const preset = state.selectedPreset;
-            return runProjectAction(() => saveCurrentProject().then(() => {
-                if (dirty) return;
-                return createBlankProject(title, preset.width, preset.height).then(() => {
+            var title = byId('new-project-name').value.trim() || 'Новый рисунок';
+            var preset = state.selectedPreset;
+            return runProjectAction(function () { return saveCurrentProject().then(function () {
+                if (dirty)
+                    return;
+                return createBlankProject(title, preset.width, preset.height).then(function () {
                     closeNewCanvasModal();
                     closeGalleryModal();
-                    if (!dirty) showToast('Создан холст «' + title + '»');
+                    if (!dirty)
+                        showToast('Создан холст «' + title + '»');
                 });
-            }));
+            }); });
         }
-
         function promptRenameCurrentProject() {
-            if (state.projectId) openRenameModal(state.projectId, state.projectTitle);
+            if (state.projectId)
+                openRenameModal(state.projectId, state.projectTitle);
         }
-
         function openRenameModal(id, title) {
-            if (busy) return;
+            if (busy)
+                return;
             state.renameTargetId = id;
-            const input = byId('rename-project-input');
+            var input = byId('rename-project-input');
             input.value = title;
             byId('rename-modal').classList.remove('hidden');
             input.focus();
         }
-
         function closeRenameModal() {
             byId('rename-modal').classList.add('hidden');
             state.renameTargetId = null;
         }
-
         function confirmRenameProject() {
-            const title = byId('rename-project-input').value.trim();
-            const id = state.renameTargetId;
+            var title = byId('rename-project-input').value.trim();
+            var id = state.renameTargetId;
             if (!title || !id) {
                 closeRenameModal();
                 return;
             }
-            return runProjectAction(() => {
-                let save;
+            return runProjectAction(function () {
+                var save;
                 if (id === state.projectId) {
                     state.projectTitle = title;
                     byId('project-title-display').textContent = title;
                     dirty = true;
                     save = saveCurrentProject();
-                } else {
-                    save = dbGetProject(id).then(project => {
-                        if (!project) return false;
-                        return dbSaveProject(Object.assign({}, project, { title, updatedAt: Date.now() })).then(persisted => {
-                        if (!persisted) showToast('Новое название сохранено до закрытия страницы');
-                        return true;
-                    });
+                }
+                else {
+                    save = dbGetProject(id).then(function (project) {
+                        if (!project)
+                            return false;
+                        return dbSaveProject(Object.assign({}, project, { title: title, updatedAt: Date.now() })).then(function (persisted) {
+                            if (!persisted)
+                                showToast('Новое название сохранено до закрытия страницы');
+                            return true;
+                        });
                     });
                 }
-                return save.then(saved => {
-                    if (saved === false) return;
+                return save.then(function (saved) {
+                    if (saved === false)
+                        return;
                     closeRenameModal();
-                    if (!byId('gallery-modal').classList.contains('hidden')) return renderGalleryGrid();
+                    if (!byId('gallery-modal').classList.contains('hidden'))
+                        return renderGalleryGrid();
                 });
             });
         }
-
         function getActiveLayer() {
-            return state.layers.find(layer => layer.id === state.activeLayerId);
+            return state.layers.find(function (layer) { return layer.id === state.activeLayerId; });
         }
-
         function selectLayer(id) {
             state.activeLayerId = id;
-            const layer = getActiveLayer();
+            var layer = getActiveLayer();
             byId('active-layer-indicator').textContent = 'Слой: ' + layer.name;
             byId('layer-blend-mode').value = layer.blendMode;
             byId('layer-opacity-slider').value = layer.opacity;
             byId('layer-opacity-display').textContent = layer.opacity + '%';
             renderLayersPanel();
         }
-
         function invalidateDisplay() {
-            if (displayFrame !== null) return;
-            displayFrame = window.requestAnimationFrame(() => {
+            if (displayFrame !== null)
+                return;
+            displayFrame = window.requestAnimationFrame(function () {
                 displayFrame = null;
-                if (displayCanvas.width !== state.canvasWidth) displayCanvas.width = state.canvasWidth;
-                if (displayCanvas.height !== state.canvasHeight) displayCanvas.height = state.canvasHeight;
+                if (displayCanvas.width !== state.canvasWidth)
+                    displayCanvas.width = state.canvasWidth;
+                if (displayCanvas.height !== state.canvasHeight)
+                    displayCanvas.height = state.canvasHeight;
                 displayContext.clearRect(0, 0, displayCanvas.width, displayCanvas.height);
                 compose(displayContext, displayCanvas.width, displayCanvas.height);
                 byId('startup-status').classList.add('hidden');
             });
         }
-
         function refreshLayers() {
             invalidateDisplay();
             byId('layer-count-badge').textContent = state.layers.length;
             renderLayersPanel();
         }
-
         function addNewLayer() {
-            if (busy || drawing) return;
-            const layer = createLayer('Слой ' + (state.layers.length + 1));
+            if (busy || drawing)
+                return;
+            var layer = createLayer('Слой ' + (state.layers.length + 1));
             state.layers.push(layer);
             selectLayer(layer.id);
             refreshLayers();
             recordEdit();
         }
-
         function duplicateActiveLayer() {
-            if (busy || drawing) return;
-            const source = getActiveLayer();
-            const copy = createLayer(source.name + ' (копия)');
+            if (busy || drawing)
+                return;
+            var source = getActiveLayer();
+            var copy = createLayer(source.name + ' (копия)');
             copy.opacity = source.opacity;
             copy.blendMode = source.blendMode;
             copy.ctx.drawImage(source.canvas, 0, 0);
@@ -1512,216 +1521,211 @@
             refreshLayers();
             recordEdit();
         }
-
         function moveLayer(layer, direction) {
-            if (busy || drawing) return;
-            const from = state.layers.indexOf(layer);
-            const to = from + direction;
-            if (to < 0 || to >= state.layers.length) return;
+            if (busy || drawing)
+                return;
+            var from = state.layers.indexOf(layer);
+            var to = from + direction;
+            if (to < 0 || to >= state.layers.length)
+                return;
             state.layers.splice(from, 1);
             state.layers.splice(to, 0, layer);
             refreshLayers();
             recordEdit();
         }
-
         function deleteLayer(layer) {
-            if (busy || drawing || state.layers.length === 1) return;
-            const index = state.layers.indexOf(layer);
-            const layers = state.layers.filter(item => item !== layer);
-            const selectedId = state.activeLayerId === layer.id ? layers[Math.max(0, index - 1)].id : state.activeLayerId;
+            if (busy || drawing || state.layers.length === 1)
+                return;
+            var index = state.layers.indexOf(layer);
+            var layers = state.layers.filter(function (item) { return item !== layer; });
+            var selectedId = state.activeLayerId === layer.id ? layers[Math.max(0, index - 1)].id : state.activeLayerId;
             replaceLayers(layers, selectedId);
             recordEdit();
         }
-
         function toggleLayerVisibility(layer) {
-            if (busy || drawing) return;
+            if (busy || drawing)
+                return;
             layer.visible = !layer.visible;
             invalidateDisplay();
             renderLayersPanel();
             recordEdit();
         }
-
         function changeActiveLayerBlendMode(mode) {
-            if (busy || drawing || !Object.prototype.hasOwnProperty.call(BLENDS, mode)) return;
-            const layer = getActiveLayer();
+            if (busy || drawing || !Object.prototype.hasOwnProperty.call(BLENDS, mode))
+                return;
+            var layer = getActiveLayer();
             layer.blendMode = mode;
             invalidateDisplay();
             renderLayersPanel();
             recordEdit();
         }
-
         function changeActiveLayerOpacity(value) {
-            if (busy || drawing) return;
-            const layer = getActiveLayer();
+            if (busy || drawing)
+                return;
+            var layer = getActiveLayer();
             layer.opacity = Number(value);
             byId('layer-opacity-display').textContent = value + '%';
             invalidateDisplay();
             pendingOpacity = true;
             scheduleAutoSave();
         }
-
         function commitLayerOpacity() {
-            if (!pendingOpacity) return;
+            if (!pendingOpacity)
+                return;
             pendingOpacity = false;
             recordEdit();
         }
-
         function renderLayersPanel() {
-            if (byId('layers-panel').classList.contains('hidden')) return;
-            const list = byId('layers-list');
+            if (byId('layers-panel').classList.contains('hidden'))
+                return;
+            var list = byId('layers-list');
             list.textContent = '';
-            state.layers.slice().reverse().forEach((layer, index) => {
-                const active = layer.id === state.activeLayerId;
-                const item = document.createElement('div');
+            state.layers.slice().reverse().forEach(function (layer, index) {
+                var active = layer.id === state.activeLayerId;
+                var item = document.createElement('div');
                 item.className = 'flex items-center justify-between p-2 rounded-xl border ' +
                     (active ? 'bg-indigo-600/30 border-indigo-500/70 text-white' : 'bg-white/5 border-transparent text-zinc-300');
-                item.innerHTML = `
-                    <div class="flex items-center gap-2 overflow-hidden">
-                        <div class="flex flex-col gap-0.5 shrink-0">
-                            <button class="up p-0.5 hover:text-white text-zinc-500 disabled:opacity-20" title="Поднять слой выше">${icon('chevron-up', 'w-3 h-3')}</button>
-                            <button class="down p-0.5 hover:text-white text-zinc-500 disabled:opacity-20" title="Опустить слой ниже">${icon('chevron-down', 'w-3 h-3')}</button>
-                        </div>
-                        <button class="layer-thumb w-9 h-7 rounded checkerboard overflow-hidden border border-white/20 shrink-0"></button>
-                        <button class="layer-name text-left truncate">
-                            <div class="text-xs font-medium truncate"></div>
-                            <div class="text-[10px] text-zinc-400"></div>
-                        </button>
-                    </div>
-                    <div class="flex items-center gap-0.5 shrink-0">
-                        <button class="visibility p-1.5 rounded-lg hover:bg-white/10" title="Видимость слоя">${icon(layer.visible ? 'eye' : 'eye-off', 'w-3.5 h-3.5')}</button>
-                        <button class="remove p-1.5 rounded-lg hover:bg-rose-500/20 text-zinc-400 disabled:opacity-20" title="Удалить слой">${icon('trash', 'w-3.5 h-3.5')}</button>
-                    </div>`;
-                const name = item.querySelector('.layer-name');
+                item.innerHTML = "\n            <div class=\"flex items-center gap-2 overflow-hidden\">\n                <div class=\"flex flex-col gap-0.5 shrink-0\">\n                    <button class=\"up p-0.5 hover:text-white text-zinc-500 disabled:opacity-20\" title=\"\u041F\u043E\u0434\u043D\u044F\u0442\u044C \u0441\u043B\u043E\u0439 \u0432\u044B\u0448\u0435\">".concat(icon('chevron-up', 'w-3 h-3'), "</button>\n                    <button class=\"down p-0.5 hover:text-white text-zinc-500 disabled:opacity-20\" title=\"\u041E\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u0441\u043B\u043E\u0439 \u043D\u0438\u0436\u0435\">").concat(icon('chevron-down', 'w-3 h-3'), "</button>\n                </div>\n                <button class=\"layer-thumb w-9 h-7 rounded checkerboard overflow-hidden border border-white/20 shrink-0\"></button>\n                <button class=\"layer-name text-left truncate\">\n                    <div class=\"text-xs font-medium truncate\"></div>\n                    <div class=\"text-[10px] text-zinc-400\"></div>\n                </button>\n            </div>\n            <div class=\"flex items-center gap-0.5 shrink-0\">\n                <button class=\"visibility p-1.5 rounded-lg hover:bg-white/10\" title=\"\u0412\u0438\u0434\u0438\u043C\u043E\u0441\u0442\u044C \u0441\u043B\u043E\u044F\">").concat(icon(layer.visible ? 'eye' : 'eye-off', 'w-3.5 h-3.5'), "</button>\n                <button class=\"remove p-1.5 rounded-lg hover:bg-rose-500/20 text-zinc-400 disabled:opacity-20\" title=\"\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0441\u043B\u043E\u0439\">").concat(icon('trash', 'w-3.5 h-3.5'), "</button>\n            </div>");
+                var name = item.querySelector('.layer-name');
                 name.firstElementChild.textContent = layer.name;
                 name.lastElementChild.textContent = layer.opacity + '% • ' + BLENDS[layer.blendMode];
-                const thumb = item.querySelector('.layer-thumb');
+                var thumb = item.querySelector('.layer-thumb');
                 thumb.setAttribute('aria-label', 'Выбрать слой «' + layer.name + '»');
-                const thumbnail = document.createElement('canvas');
+                var thumbnail = document.createElement('canvas');
                 thumbnail.width = 36;
                 thumbnail.height = 28;
                 thumbnail.getContext('2d').drawImage(layer.canvas, 0, 0, 36, 28);
                 thumb.appendChild(thumbnail);
-                thumb.onclick = name.onclick = () => {
-                    if (busy || drawing) return;
+                thumb.onclick = name.onclick = function () {
+                    if (busy || drawing)
+                        return;
                     commitLayerOpacity();
                     selectLayer(layer.id);
                     scheduleAutoSave();
                 };
-                const up = item.querySelector('.up');
+                var up = item.querySelector('.up');
                 up.disabled = index === 0;
-                up.onclick = () => moveLayer(layer, 1);
-                const down = item.querySelector('.down');
+                up.onclick = function () { return moveLayer(layer, 1); };
+                var down = item.querySelector('.down');
                 down.disabled = index === state.layers.length - 1;
-                down.onclick = () => moveLayer(layer, -1);
-                const visibility = item.querySelector('.visibility');
+                down.onclick = function () { return moveLayer(layer, -1); };
+                var visibility = item.querySelector('.visibility');
                 visibility.setAttribute('aria-pressed', String(layer.visible));
-                visibility.onclick = () => toggleLayerVisibility(layer);
-                const remove = item.querySelector('.remove');
+                visibility.onclick = function () { return toggleLayerVisibility(layer); };
+                var remove = item.querySelector('.remove');
                 remove.disabled = state.layers.length === 1;
-                remove.onclick = () => deleteLayer(layer);
+                remove.onclick = function () { return deleteLayer(layer); };
                 list.appendChild(item);
             });
         }
-
         function saveHistorySnapshot() {
             state.history.length = state.historyIndex + 1;
             state.history.push({ selectedId: state.activeLayerId, layers: state.layers.map(serializeLayer) });
-            if (state.history.length > HISTORY_LIMIT) state.history.shift();
+            if (state.history.length > HISTORY_LIMIT)
+                state.history.shift();
             state.historyIndex = state.history.length - 1;
             updateUndoRedoButtons();
         }
-
         function recordEdit() {
             invalidateDisplay();
             saveHistorySnapshot();
             scheduleAutoSave();
         }
-
         function updateUndoRedoButtons() {
             byId('btn-undo').disabled = state.historyIndex <= 0;
             byId('btn-redo').disabled = state.historyIndex >= state.history.length - 1;
         }
-
         function stepHistory(direction) {
-            if (busy || drawing) return Promise.resolve();
+            if (busy || drawing)
+                return Promise.resolve();
             commitLayerOpacity();
-            const index = state.historyIndex + direction;
-            const snapshot = state.history[index];
-            if (!snapshot) return Promise.resolve();
-            return runProjectAction(() => restoreLayers(snapshot.layers, state.canvasWidth, state.canvasHeight).then(layers => {
+            var index = state.historyIndex + direction;
+            var snapshot = state.history[index];
+            if (!snapshot)
+                return Promise.resolve();
+            return runProjectAction(function () { return restoreLayers(snapshot.layers, state.canvasWidth, state.canvasHeight).then(function (layers) {
                 replaceLayers(layers, snapshot.selectedId);
                 state.historyIndex = index;
                 updateUndoRedoButtons();
                 scheduleAutoSave();
-            }));
+            }); });
         }
-
         function undo() { return stepHistory(-1); }
         function redo() { return stepHistory(1); }
-
         function setupDrag(target, start, move, finish) {
-            target.addEventListener('touchstart', event => {
-                if (event.cancelable) event.preventDefault();
+            target.addEventListener('touchstart', function (event) {
+                if (event.cancelable)
+                    event.preventDefault();
                 lastTouch = Date.now();
-                if (activeDrag || event.changedTouches.length !== 1) return;
-                const touch = event.changedTouches[0];
-                if (start(touch, true) !== false) activeDrag = { target, touchId: touch.identifier, move, finish };
+                if (activeDrag || event.changedTouches.length !== 1)
+                    return;
+                var touch = event.changedTouches[0];
+                if (start(touch, true) !== false)
+                    activeDrag = { target: target, touchId: touch.identifier, move: move, finish: finish };
             }, { passive: false });
-            target.addEventListener('mousedown', event => {
-                if (event.button !== 0 || activeDrag || Date.now() - lastTouch < 600) return;
+            target.addEventListener('mousedown', function (event) {
+                if (event.button !== 0 || activeDrag || Date.now() - lastTouch < 600)
+                    return;
                 event.preventDefault();
-                if (start(event, false) !== false) activeDrag = { target, touchId: null, move, finish };
+                if (start(event, false) !== false)
+                    activeDrag = { target: target, touchId: null, move: move, finish: finish };
             });
         }
-
         function handleTouchDrag(event) {
-            if (!activeDrag || activeDrag.touchId === null) return;
-            if (event.cancelable) event.preventDefault();
+            if (!activeDrag || activeDrag.touchId === null)
+                return;
+            if (event.cancelable)
+                event.preventDefault();
             lastTouch = Date.now();
-            for (let i = 0; i < event.changedTouches.length; i++) {
-                const touch = event.changedTouches[i];
-                if (touch.identifier !== activeDrag.touchId) continue;
-                if (event.type === 'touchmove') activeDrag.move(touch);
-                else stopDrag();
+            for (var i = 0; i < event.changedTouches.length; i++) {
+                var touch = event.changedTouches[i];
+                if (touch.identifier !== activeDrag.touchId)
+                    continue;
+                if (event.type === 'touchmove')
+                    activeDrag.move(touch);
+                else
+                    stopDrag();
                 break;
             }
         }
-
         function stopDrag() {
-            if (!activeDrag) return;
-            const drag = activeDrag;
+            if (!activeDrag)
+                return;
+            var drag = activeDrag;
             activeDrag = null;
             drag.finish();
         }
-
         function getCanvasCoords(event) {
-            const rect = canvasWrapper.getBoundingClientRect();
-            const x = (event.clientX - rect.left) * state.canvasWidth / rect.width;
-            const y = (event.clientY - rect.top) * state.canvasHeight / rect.height;
+            var rect = canvasWrapper.getBoundingClientRect();
+            var x = (event.clientX - rect.left) * state.canvasWidth / rect.width;
+            var y = (event.clientY - rect.top) * state.canvasHeight / rect.height;
             return {
                 x: Math.max(0, Math.min(state.canvasWidth - 0.001, x)),
                 y: Math.max(0, Math.min(state.canvasHeight - 0.001, y)),
                 pressure: event.force > 0 ? event.force : 0.6
             };
         }
-
         function setupCanvasInput() {
-            ['touchmove', 'touchend', 'touchcancel'].forEach(name => {
+            ['touchmove', 'touchend', 'touchcancel'].forEach(function (name) {
                 document.addEventListener(name, handleTouchDrag, { passive: false });
             });
-            document.addEventListener('mousemove', event => {
-                if (activeDrag && activeDrag.touchId === null) activeDrag.move(event);
+            document.addEventListener('mousemove', function (event) {
+                if (activeDrag && activeDrag.touchId === null)
+                    activeDrag.move(event);
             });
-            document.addEventListener('mouseup', () => {
-                if (activeDrag && activeDrag.touchId === null) stopDrag();
+            document.addEventListener('mouseup', function () {
+                if (activeDrag && activeDrag.touchId === null)
+                    stopDrag();
             });
             window.addEventListener('blur', stopDrag);
-            setupDrag(canvasWrapper, (point, touch) => {
-                if (busy) return false;
+            setupDrag(canvasWrapper, function (point, touch) {
+                if (busy)
+                    return false;
                 closeAllPanels();
-                const layer = getActiveLayer();
-                if (!layer) return false;
-                const pos = getCanvasCoords(point);
+                var layer = getActiveLayer();
+                if (!layer)
+                    return false;
+                var pos = getCanvasCoords(point);
                 if (state.tool === 'eyedropper') {
                     pickColorAt(pos.x, pos.y);
                     return false;
@@ -1737,78 +1741,81 @@
                     }
                     return false;
                 }
-                if (touch) brushCursor.classList.add('hidden');
+                if (touch)
+                    brushCursor.classList.add('hidden');
                 drawing = true;
                 lastPoint = pos;
                 drawStrokeSegment(pos, pos);
                 return true;
-            }, point => {
-                const pos = getCanvasCoords(point);
-                const amount = state.streamline;
-                const next = {
+            }, function (point) {
+                var pos = getCanvasCoords(point);
+                var amount = state.streamline;
+                var next = {
                     x: pos.x + (lastPoint.x - pos.x) * amount,
                     y: pos.y + (lastPoint.y - pos.y) * amount,
                     pressure: pos.pressure
                 };
                 drawStrokeSegment(lastPoint, next);
                 lastPoint = next;
-            }, () => {
+            }, function () {
                 drawing = false;
                 recordEdit();
             });
-            canvasWrapper.addEventListener('mousemove', event => {
-                if (Date.now() - lastTouch < 600) return;
-                const displaySize = Math.max(4, state.brushSize * canvasWrapper.clientWidth / state.canvasWidth);
+            canvasWrapper.addEventListener('mousemove', function (event) {
+                if (Date.now() - lastTouch < 600)
+                    return;
+                var displaySize = Math.max(4, state.brushSize * canvasWrapper.clientWidth / state.canvasWidth);
                 brushCursor.style.width = brushCursor.style.height = displaySize + 'px';
                 brushCursor.style.left = event.clientX + 'px';
                 brushCursor.style.top = event.clientY + 'px';
                 brushCursor.classList.remove('hidden');
             });
-            canvasWrapper.addEventListener('mouseleave', () => brushCursor.classList.add('hidden'));
+            canvasWrapper.addEventListener('mouseleave', function () { return brushCursor.classList.add('hidden'); });
         }
-
         function drawStrokeSegment(from, to) {
-            const layer = getActiveLayer();
-            const ctx = layer.ctx;
-            const size = Math.max(1, state.brushSize * (0.65 + to.pressure * 0.55));
-            const dx = to.x - from.x;
-            const dy = to.y - from.y;
+            var layer = getActiveLayer();
+            var ctx = layer.ctx;
+            var size = Math.max(1, state.brushSize * (0.65 + to.pressure * 0.55));
+            var dx = to.x - from.x;
+            var dy = to.y - from.y;
             layer.dataUrl = null;
             invalidateDisplay();
             ctx.save();
-
             if (state.tool === 'smudge') {
-                const side = Math.max(8, Math.floor(size));
-                const sx = Math.max(0, Math.min(state.canvasWidth - side, from.x - side / 2));
-                const sy = Math.max(0, Math.min(state.canvasHeight - side, from.y - side / 2));
+                var side = Math.max(8, Math.floor(size));
+                var sx = Math.max(0, Math.min(state.canvasWidth - side, from.x - side / 2));
+                var sy = Math.max(0, Math.min(state.canvasHeight - side, from.y - side / 2));
                 ctx.globalAlpha = 0.35 * state.brushOpacity;
-                if (dx || dy) ctx.drawImage(layer.canvas, sx, sy, side, side, sx + dx, sy + dy, side, side);
-            } else {
-                const brush = BRUSHES.find(item => item.id === state.brushType);
-                const eraser = state.tool === 'eraser';
+                if (dx || dy)
+                    ctx.drawImage(layer.canvas, sx, sy, side, side, sx + dx, sy + dy, side, side);
+            }
+            else {
+                var brush = BRUSHES.find(function (item) { return item.id === state.brushType; });
+                var eraser = state.tool === 'eraser';
                 ctx.globalCompositeOperation = eraser ? 'destination-out' : 'source-over';
                 ctx.globalAlpha = state.brushOpacity * (eraser ? 1 : brush.alpha);
                 ctx.fillStyle = ctx.strokeStyle = state.color.hex;
-
                 if (!eraser && (brush.id === 'airbrush' || brush.id === 'watercolor')) {
-                    const stamp = softBrushStamp(brush.id, state.color.hex);
-                    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / Math.max(2, size * 0.19)));
-                    for (let i = 1; i <= steps; i++) {
+                    var stamp = softBrushStamp(brush.id, state.color.hex);
+                    var steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / Math.max(2, size * 0.19)));
+                    for (var i = 1; i <= steps; i++) {
                         ctx.drawImage(stamp, from.x + dx * i / steps - size / 2, from.y + dy * i / steps - size / 2, size, size);
                     }
-                } else {
+                }
+                else {
                     ctx.beginPath();
                     if (dx || dy) {
                         ctx.lineWidth = size;
                         ctx.moveTo(from.x, from.y);
                         ctx.lineTo(to.x, to.y);
                         ctx.stroke();
-                    } else {
+                    }
+                    else {
                         ctx.arc(to.x, to.y, size / 2, 0, Math.PI * 2);
                         ctx.fill();
                     }
                     if (!eraser && brush.id === 'pencil') {
-                        for (let i = 0; i < 4; i++) {
+                        for (var i = 0; i < 4; i++) {
                             ctx.fillRect(to.x + (Math.random() - 0.5) * size, to.y + (Math.random() - 0.5) * size, 1.5, 1.5);
                         }
                     }
@@ -1816,43 +1823,44 @@
             }
             ctx.restore();
         }
-
         function softBrushStamp(brush, hex) {
-            const key = brush + hex;
+            var key = brush + hex;
             if (key !== stampKey) {
                 stampKey = key;
                 stampCanvas.width = stampCanvas.height = 64;
-                const ctx = stampCanvas.getContext('2d');
-                const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+                var ctx = stampCanvas.getContext('2d');
+                var gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
                 gradient.addColorStop(0, hex);
-                if (brush === 'watercolor') gradient.addColorStop(0.55, hex);
+                if (brush === 'watercolor')
+                    gradient.addColorStop(0.55, hex);
                 gradient.addColorStop(1, 'rgba(' + hexChannels(hex).join(',') + ',0)');
                 ctx.fillStyle = gradient;
                 ctx.fillRect(0, 0, 64, 64);
             }
             return stampCanvas;
         }
-
         function floodFillLayer(layer, x, y) {
-            const width = state.canvasWidth;
-            const height = state.canvasHeight;
-            const image = layer.ctx.getImageData(0, 0, width, height);
-            const pixels = image.data;
-            const start = y * width + x;
-            const target = Array.prototype.slice.call(pixels, start * 4, start * 4 + 4);
-            const fill = hexChannels(state.color.hex);
+            var width = state.canvasWidth;
+            var height = state.canvasHeight;
+            var image = layer.ctx.getImageData(0, 0, width, height);
+            var pixels = image.data;
+            var start = y * width + x;
+            var target = Array.prototype.slice.call(pixels, start * 4, start * 4 + 4);
+            var fill = hexChannels(state.color.hex);
             fill.push(Math.round(state.brushOpacity * 255));
-            if (fill.every((value, i) => Math.abs(value - target[i]) < 5)) return false;
-
-            const visited = new Uint8Array(width * height);
-            const stack = new Int32Array(width * height);
-            let length = 0;
+            if (fill.every(function (value, i) { return Math.abs(value - target[i]) < 5; }))
+                return false;
+            var visited = new Uint8Array(width * height);
+            var stack = new Int32Array(width * height);
+            var length = 0;
             function visit(point) {
-                if (visited[point]) return;
+                if (visited[point])
+                    return;
                 visited[point] = 1;
-                const base = point * 4;
-                for (let channel = 0; channel < 4; channel++) {
-                    if (Math.abs(pixels[base + channel] - target[channel]) > 32) return;
+                var base = point * 4;
+                for (var channel = 0; channel < 4; channel++) {
+                    if (Math.abs(pixels[base + channel] - target[channel]) > 32)
+                        return;
                 }
                 pixels[base] = fill[0];
                 pixels[base + 1] = fill[1];
@@ -1862,52 +1870,53 @@
             }
             visit(start);
             while (length) {
-                const point = stack[--length];
-                const column = point % width;
-                if (column > 0) visit(point - 1);
-                if (column < width - 1) visit(point + 1);
-                if (point >= width) visit(point - width);
-                if (point < width * (height - 1)) visit(point + width);
+                var point = stack[--length];
+                var column = point % width;
+                if (column > 0)
+                    visit(point - 1);
+                if (column < width - 1)
+                    visit(point + 1);
+                if (point >= width)
+                    visit(point - width);
+                if (point < width * (height - 1))
+                    visit(point + width);
             }
             layer.ctx.putImageData(image, 0, 0);
             return true;
         }
-
         function pickColorAt(x, y) {
-            const sample = document.createElement('canvas');
+            var sample = document.createElement('canvas');
             sample.width = sample.height = 1;
-            const ctx = sample.getContext('2d');
+            var ctx = sample.getContext('2d');
             compose(ctx, state.canvasWidth, state.canvasHeight, -Math.floor(x), -Math.floor(y));
-            const pixel = ctx.getImageData(0, 0, 1, 1).data;
+            var pixel = ctx.getImageData(0, 0, 1, 1).data;
             setColorFromHex(pixel[3] ? rgbToHex(pixel[0], pixel[1], pixel[2]) : '#FFFFFF');
             setTool('brush');
             showToast('Выбран цвет: ' + state.color.hex);
         }
-
         function drawInitialArtwork(layers) {
-            const bgCtx = layers[0].ctx;
-            const colorLayer = layers[1];
-            const lineLayer = layers[2];
-            const sky = bgCtx.createLinearGradient(0, 0, 820, 580);
+            var bgCtx = layers[0].ctx;
+            var colorLayer = layers[1];
+            var lineLayer = layers[2];
+            var sky = bgCtx.createLinearGradient(0, 0, 820, 580);
             sky.addColorStop(0, '#11152c');
             sky.addColorStop(0.57, '#241a48');
             sky.addColorStop(1, '#59264d');
             bgCtx.fillStyle = sky;
             bgCtx.fillRect(0, 0, 820, 580);
             bgCtx.fillStyle = '#d7e5ff';
-            for (let i = 0; i < 115; i++) {
-                const x = (i * 197 + i * i * 41) % 820;
-                const y = (i * 151 + i * i * 29) % 580;
-                const radius = 0.5 + (i % 7) * 0.22;
+            for (var i = 0; i < 115; i++) {
+                var x = (i * 197 + i * i * 41) % 820;
+                var y = (i * 151 + i * i * 29) % 580;
+                var radius = 0.5 + (i % 7) * 0.22;
                 bgCtx.globalAlpha = 0.25 + (i % 6) * 0.14;
                 bgCtx.beginPath();
                 bgCtx.arc(x, y, radius, 0, Math.PI * 2);
                 bgCtx.fill();
             }
             bgCtx.globalAlpha = 1;
-
             // Светящаяся луна / планета
-            const planetGrad = bgCtx.createRadialGradient(620, 150, 10, 620, 150, 75);
+            var planetGrad = bgCtx.createRadialGradient(620, 150, 10, 620, 150, 75);
             planetGrad.addColorStop(0, '#fde047');
             planetGrad.addColorStop(0.7, '#f97316');
             planetGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
@@ -1915,9 +1924,8 @@
             bgCtx.beginPath();
             bgCtx.arc(620, 150, 75, 0, Math.PI * 2);
             bgCtx.fill();
-
             // 2. Слой Покраса: Стилизованный персонаж (Космический кот в шлеме)
-            const cCtx = colorLayer.ctx;
+            var cCtx = colorLayer.ctx;
             // Скафандр
             cCtx.fillStyle = '#38bdf8';
             cCtx.beginPath();
@@ -1927,121 +1935,117 @@
             cCtx.arc(0, 0, 1, Math.PI, Math.PI * 2);
             cCtx.restore();
             cCtx.fill();
-
             // Голова кота
             cCtx.fillStyle = '#f8fafc';
             cCtx.beginPath();
             cCtx.arc(410, 310, 85, 0, Math.PI * 2);
             cCtx.fill();
-
             // Ушки
             cCtx.beginPath();
-            cCtx.moveTo(335, 265); cCtx.lineTo(325, 195); cCtx.lineTo(385, 235);
-            cCtx.moveTo(485, 265); cCtx.lineTo(495, 195); cCtx.lineTo(435, 235);
+            cCtx.moveTo(335, 265);
+            cCtx.lineTo(325, 195);
+            cCtx.lineTo(385, 235);
+            cCtx.moveTo(485, 265);
+            cCtx.lineTo(495, 195);
+            cCtx.lineTo(435, 235);
             cCtx.fill();
-
             // Розовые внутренности ушек и щечки
             cCtx.fillStyle = '#f472b6';
             cCtx.beginPath();
             cCtx.arc(360, 330, 14, 0, Math.PI * 2);
             cCtx.arc(460, 330, 14, 0, Math.PI * 2);
             cCtx.fill();
-
             // Стекло шлема (полупрозрачный блик)
             cCtx.fillStyle = 'rgba(125, 211, 252, 0.22)';
             cCtx.beginPath();
             cCtx.arc(410, 305, 118, 0, Math.PI * 2);
             cCtx.fill();
-
             // 3. Слой Контура (Линии / Контур)
-            const lCtx = lineLayer.ctx;
+            var lCtx = lineLayer.ctx;
             lCtx.strokeStyle = '#09090b';
             lCtx.lineWidth = 4.5;
-
             // Контур головы и ушей
             lCtx.beginPath();
             lCtx.arc(410, 310, 85, 0.15 * Math.PI, 0.85 * Math.PI);
             lCtx.stroke();
-
             lCtx.beginPath();
-            lCtx.moveTo(333, 270); lCtx.lineTo(325, 195); lCtx.lineTo(385, 235);
+            lCtx.moveTo(333, 270);
+            lCtx.lineTo(325, 195);
+            lCtx.lineTo(385, 235);
             lCtx.quadraticCurveTo(410, 225, 435, 235);
-            lCtx.lineTo(495, 195); lCtx.lineTo(487, 270);
+            lCtx.lineTo(495, 195);
+            lCtx.lineTo(487, 270);
             lCtx.stroke();
-
             // Глаза и мордочка
             lCtx.fillStyle = '#1e1b4b';
             lCtx.beginPath();
             lCtx.arc(378, 305, 11, 0, Math.PI * 2);
             lCtx.arc(442, 305, 11, 0, Math.PI * 2);
             lCtx.fill();
-
             // Блики в глазах
             lCtx.fillStyle = '#ffffff';
             lCtx.beginPath();
             lCtx.arc(374, 301, 4, 0, Math.PI * 2);
             lCtx.arc(438, 301, 4, 0, Math.PI * 2);
             lCtx.fill();
-
             // Носик и улыбка
             lCtx.beginPath();
-            lCtx.moveTo(404, 322); lCtx.lineTo(416, 322); lCtx.lineTo(410, 329); lCtx.closePath();
+            lCtx.moveTo(404, 322);
+            lCtx.lineTo(416, 322);
+            lCtx.lineTo(410, 329);
+            lCtx.closePath();
             lCtx.fillStyle = '#ec4899';
             lCtx.fill();
-
             lCtx.beginPath();
             lCtx.arc(402, 333, 8, 0, Math.PI);
             lCtx.arc(418, 333, 8, 0, Math.PI);
             lCtx.stroke();
-
             // Контур шлема
             lCtx.strokeStyle = '#38bdf8';
             lCtx.lineWidth = 3;
             lCtx.beginPath();
             lCtx.arc(410, 305, 118, 0, Math.PI * 2);
             lCtx.stroke();
-
             // Блик на стекле шлема
             lCtx.strokeStyle = 'rgba(255,255,255,0.75)';
             lCtx.lineWidth = 5;
             lCtx.beginPath();
             lCtx.arc(410, 305, 102, -0.75 * Math.PI, -0.45 * Math.PI);
             lCtx.stroke();
-
         }
-
         function setTool(tool) {
             state.tool = tool;
-            Array.prototype.forEach.call(document.querySelectorAll('.tool-btn'), button => {
-                const active = button.id === 'tool-' + tool;
+            Array.prototype.forEach.call(document.querySelectorAll('.tool-btn'), function (button) {
+                var active = button.id === 'tool-' + tool;
                 button.setAttribute('aria-pressed', String(active));
                 if (active) {
                     button.classList.add('bg-indigo-600', 'text-white', 'shadow-lg');
                     button.classList.remove('text-zinc-300');
-                } else {
+                }
+                else {
                     button.classList.remove('bg-indigo-600', 'text-white', 'shadow-lg', 'shadow-indigo-600/30');
                     button.classList.add('text-zinc-300');
                 }
             });
-            const labels = {
-                brush: 'Кисть: ' + BRUSHES.find(item => item.id === state.brushType).name,
+            var labels = {
+                brush: 'Кисть: ' + BRUSHES.find(function (item) { return item.id === state.brushType; }).name,
                 fill: 'Заливка', eraser: 'Ластик', smudge: 'Палец (Размазывание)', eyedropper: 'Пипетка'
             };
             byId('current-tool-label').innerHTML = '<span class="w-2 h-2 rounded-full bg-indigo-500"></span>';
             byId('current-tool-label').appendChild(document.createTextNode(labels[tool]));
         }
-
         function handleBrushClick() {
-            if (state.tool === 'brush') togglePanel('brushes-panel');
-            else setTool('brush');
+            if (state.tool === 'brush')
+                togglePanel('brushes-panel');
+            else
+                setTool('brush');
         }
-
         function renderBrushList() {
-            const list = byId('brush-list');
+            var list = byId('brush-list');
             list.textContent = '';
-            BRUSHES.forEach(brush => {
-                const selected = state.brushType === brush.id;
-                const button = document.createElement('button');
+            BRUSHES.forEach(function (brush) {
+                var selected = state.brushType === brush.id;
+                var button = document.createElement('button');
                 button.className = 'p-2.5 rounded-xl flex items-center gap-3 border ' +
                     (selected ? 'bg-indigo-600/30 border-indigo-500 text-white' : 'bg-white/5 hover:bg-white/10 border-transparent text-zinc-300');
                 button.setAttribute('aria-pressed', String(selected));
@@ -2049,7 +2053,7 @@
                     (selected ? 'bg-indigo-500 text-white' : 'bg-zinc-800 text-zinc-400') + '">' +
                     icon(brush.icon, 'w-4 h-4') + '</span><span><span class="block text-xs font-semibold">' +
                     brush.name + '</span><span class="block text-[10px] text-zinc-400">' + brush.desc + '</span></span>';
-                button.onclick = () => {
+                button.onclick = function () {
                     state.brushType = brush.id;
                     setTool('brush');
                     renderBrushList();
@@ -2057,95 +2061,96 @@
                 list.appendChild(button);
             });
         }
-
         function updateBrushSize(value) {
             state.brushSize = Number(value);
             byId('size-value-label').textContent = value + 'px';
             byId('size-fill-bar').style.height = value + '%';
         }
-
         function updateBrushOpacity(value) {
             state.brushOpacity = Number(value) / 100;
             byId('opacity-value-label').textContent = value + '%';
             byId('opacity-fill-bar').style.height = value + '%';
         }
-
         function updateStreamline(value) {
             state.streamline = Number(value) / 100;
             byId('streamline-val').textContent = value + '%';
         }
-
         function togglePanel(id) {
-            if (busy || drawing) return;
-            const panel = byId(id);
-            const open = panel.classList.contains('hidden');
+            if (busy || drawing)
+                return;
+            var panel = byId(id);
+            var open = panel.classList.contains('hidden');
             closeAllPanels();
             if (open) {
                 panel.classList.remove('hidden');
-                if (id === 'layers-panel') renderLayersPanel();
-                if (id === 'layers-panel') byId('btn-layers-toggle').setAttribute('aria-expanded', 'true');
-                if (id === 'color-panel') byId('btn-color-toggle').setAttribute('aria-expanded', 'true');
+                if (id === 'layers-panel')
+                    renderLayersPanel();
+                if (id === 'layers-panel')
+                    byId('btn-layers-toggle').setAttribute('aria-expanded', 'true');
+                if (id === 'color-panel')
+                    byId('btn-color-toggle').setAttribute('aria-expanded', 'true');
             }
         }
-
         function closeAllPanels() {
             commitLayerOpacity();
-            ['brushes-panel', 'layers-panel', 'color-panel'].forEach(id => byId(id).classList.add('hidden'));
+            ['brushes-panel', 'layers-panel', 'color-panel'].forEach(function (id) { return byId(id).classList.add('hidden'); });
             byId('layers-list').textContent = '';
             byId('btn-layers-toggle').setAttribute('aria-expanded', 'false');
             byId('btn-color-toggle').setAttribute('aria-expanded', 'false');
         }
-
         function clamp(value, max) {
             return Math.max(0, Math.min(value, max));
         }
-
         function setupColorPickerEvents() {
-            const sv = byId('sv-picker');
-            const hue = byId('hue-slider');
-            const remember = () => addRecentColor(state.color.hex);
-
+            var sv = byId('sv-picker');
+            var hue = byId('hue-slider');
+            var remember = function () { return addRecentColor(state.color.hex); };
             function changeSV(event) {
-                const rect = sv.getBoundingClientRect();
+                var rect = sv.getBoundingClientRect();
                 state.color.s = clamp((event.clientX - rect.left) / rect.width * 100, 100);
                 state.color.v = 100 - clamp((event.clientY - rect.top) / rect.height * 100, 100);
                 applyHSV();
             }
-
             function changeHue(event) {
-                const rect = hue.getBoundingClientRect();
+                var rect = hue.getBoundingClientRect();
                 state.color.h = clamp((event.clientX - rect.left) / rect.width * 359, 359);
                 applyHSV();
             }
-
             setupDrag(sv, changeSV, changeSV, remember);
             setupDrag(hue, changeHue, changeHue, remember);
-
-            sv.addEventListener('keydown', event => {
+            sv.addEventListener('keydown', function (event) {
                 switch (event.key) {
-                    case 'ArrowLeft': state.color.s = clamp(state.color.s - 2, 100); break;
-                    case 'ArrowRight': state.color.s = clamp(state.color.s + 2, 100); break;
-                    case 'ArrowUp': state.color.v = clamp(state.color.v + 2, 100); break;
-                    case 'ArrowDown': state.color.v = clamp(state.color.v - 2, 100); break;
+                    case 'ArrowLeft':
+                        state.color.s = clamp(state.color.s - 2, 100);
+                        break;
+                    case 'ArrowRight':
+                        state.color.s = clamp(state.color.s + 2, 100);
+                        break;
+                    case 'ArrowUp':
+                        state.color.v = clamp(state.color.v + 2, 100);
+                        break;
+                    case 'ArrowDown':
+                        state.color.v = clamp(state.color.v - 2, 100);
+                        break;
                     default: return;
                 }
                 event.preventDefault();
                 applyHSV();
                 remember();
             });
-            hue.addEventListener('keydown', event => {
-                const steps = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 };
-                const step = steps[event.key];
-                if (!step) return;
+            hue.addEventListener('keydown', function (event) {
+                var steps = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 };
+                var step = steps[event.key];
+                if (!step)
+                    return;
                 event.preventDefault();
                 state.color.h = clamp(state.color.h + step, 359);
                 applyHSV();
                 remember();
             });
         }
-
         function updateColorPicker() {
-            const color = state.color;
+            var color = state.color;
             byId('btn-color-toggle').style.backgroundColor = color.hex;
             byId('hex-display').textContent = color.hex;
             byId('hue-cursor').style.left = color.h / 359 * 100 + '%';
@@ -2154,28 +2159,29 @@
             byId('sv-cursor').style.left = color.s + '%';
             byId('sv-cursor').style.top = 100 - color.v + '%';
         }
-
         function applyHSV() {
-            const hue = state.color.h / 60;
-            const value = state.color.v / 100;
-            const chroma = value * state.color.s / 100;
-            const mix = chroma * (1 - Math.abs(hue % 2 - 1));
-            const offset = value - chroma;
-            const channels = [[chroma, mix, 0], [mix, chroma, 0], [0, chroma, mix],
+            var hue = state.color.h / 60;
+            var value = state.color.v / 100;
+            var chroma = value * state.color.s / 100;
+            var mix = chroma * (1 - Math.abs(hue % 2 - 1));
+            var offset = value - chroma;
+            var channels = [[chroma, mix, 0], [mix, chroma, 0], [0, chroma, mix],
                 [0, mix, chroma], [mix, 0, chroma], [chroma, 0, mix]][Math.floor(hue)];
-            state.color.hex = rgbToHex(...channels.map(channel => Math.round((channel + offset) * 255)));
+            state.color.hex = rgbToHex.apply(void 0, channels.map(function (channel) { return Math.round((channel + offset) * 255); }));
             updateColorPicker();
         }
-
         function setColorFromHex(hex) {
-            const [r, g, b] = hexChannels(hex);
-            const max = Math.max(r, g, b);
-            const delta = max - Math.min(r, g, b);
+            var _a = hexChannels(hex), r = _a[0], g = _a[1], b = _a[2];
+            var max = Math.max(r, g, b);
+            var delta = max - Math.min(r, g, b);
             if (delta) {
-                let hue;
-                if (max === r) hue = (g - b) / delta;
-                else if (max === g) hue = 2 + (b - r) / delta;
-                else hue = 4 + (r - g) / delta;
+                var hue = void 0;
+                if (max === r)
+                    hue = (g - b) / delta;
+                else if (max === g)
+                    hue = 2 + (b - r) / delta;
+                else
+                    hue = 4 + (r - g) / delta;
                 state.color.h = Math.min(359, (hue * 60 + 360) % 360);
             }
             state.color.s = max ? delta / max * 100 : 0;
@@ -2184,53 +2190,51 @@
             updateColorPicker();
             addRecentColor(hex);
         }
-
-        function rgbToHex(...channels) {
-            return '#' + channels.map(channel => ('0' + channel.toString(16)).slice(-2)).join('').toUpperCase();
+        function rgbToHex() {
+            var channels = [];
+            for (var _i = 0; _i < arguments.length; _i++) {
+                channels[_i] = arguments[_i];
+            }
+            return '#' + channels.map(function (channel) { return ('0' + channel.toString(16)).slice(-2); }).join('').toUpperCase();
         }
-
         function hexChannels(hex) {
             return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
         }
-
         function addRecentColor(hex) {
-            if (state.recentColors[0] === hex) return;
-            state.recentColors = [hex].concat(state.recentColors.filter(color => color !== hex)).slice(0, 8);
+            if (state.recentColors[0] === hex)
+                return;
+            state.recentColors = [hex].concat(state.recentColors.filter(function (color) { return color !== hex; })).slice(0, 8);
             renderRecentColors();
         }
-
         function renderSwatches(id, colors, className) {
-            const container = byId(id);
+            var container = byId(id);
             container.textContent = '';
-            colors.forEach(hex => {
-                const button = document.createElement('button');
+            colors.forEach(function (hex) {
+                var button = document.createElement('button');
                 button.className = className;
                 button.style.backgroundColor = hex;
                 button.title = hex;
-                button.onclick = () => setColorFromHex(hex);
+                button.onclick = function () { return setColorFromHex(hex); };
                 container.appendChild(button);
             });
         }
-
         function renderRecentColors() {
             renderSwatches('recent-colors', state.recentColors, 'w-6 h-6 rounded-full border border-white/25');
         }
-
         function renderPaletteSwatches(palette) {
             renderSwatches('palette-swatches', PALETTES[palette], 'h-7 rounded-lg border border-white/15');
         }
-
         function openClearModal() {
-            if (!busy && !drawing) byId('clear-modal').classList.remove('hidden');
+            if (!busy && !drawing)
+                byId('clear-modal').classList.remove('hidden');
         }
-
         function closeClearModal() {
             byId('clear-modal').classList.add('hidden');
         }
-
         function confirmClearLayer() {
-            if (busy || drawing) return;
-            const layer = getActiveLayer();
+            if (busy || drawing)
+                return;
+            var layer = getActiveLayer();
             layer.ctx.clearRect(0, 0, state.canvasWidth, state.canvasHeight);
             layer.dataUrl = null;
             renderLayersPanel();
@@ -2238,86 +2242,85 @@
             closeClearModal();
             showToast('Слой «' + layer.name + '» очищен');
         }
-
         function openExportModal() {
-            if (!busy && !drawing) byId('export-modal').classList.remove('hidden');
+            if (!busy && !drawing)
+                byId('export-modal').classList.remove('hidden');
         }
-
         function closeExportModal() {
             byId('export-modal').classList.add('hidden');
         }
-
         function downloadExportedImage(format) {
-            const canvas = document.createElement('canvas');
-            const width = canvas.width = state.canvasWidth;
-            const height = canvas.height = state.canvasHeight;
-            const ctx = canvas.getContext('2d');
+            var canvas = document.createElement('canvas');
+            var width = canvas.width = state.canvasWidth;
+            var height = canvas.height = state.canvasHeight;
+            var ctx = canvas.getContext('2d');
             compose(ctx, width, height);
-
-            const jpeg = format === 'jpeg';
+            var jpeg = format === 'jpeg';
             if (jpeg) {
                 ctx.globalCompositeOperation = 'destination-over';
                 ctx.fillStyle = '#fff';
                 ctx.fillRect(0, 0, width, height);
             }
-            const mime = jpeg ? 'image/jpeg' : 'image/png';
-            let data;
+            var mime = jpeg ? 'image/jpeg' : 'image/png';
+            var data;
             try {
                 data = canvas.toDataURL(mime, 0.92);
-            } catch (error) {
+            }
+            catch (error) {
                 showToast('Не удалось подготовить изображение');
                 return;
-            } finally {
+            }
+            finally {
                 releaseCanvas(canvas);
             }
             closeExportModal();
-            const link = document.createElement('a');
+            var link = document.createElement('a');
             if ('download' in link) {
                 link.download = state.projectTitle.replace(/[\\/:*?"<>|]/g, '_') + (jpeg ? '.jpg' : '.png');
                 link.href = data;
                 document.body.appendChild(link);
                 link.click();
                 link.remove();
-            } else {
+            }
+            else {
                 byId('export-preview-image').src = data;
                 byId('save-image-modal').classList.remove('hidden');
             }
         }
-
         function closeExportPreview() {
             byId('save-image-modal').classList.add('hidden');
             byId('export-preview-image').removeAttribute('src');
         }
-
         function showToast(message) {
-            const toast = byId('toast');
+            var toast = byId('toast');
             toast.textContent = message;
             toast.classList.remove('opacity-0');
             clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 3000);
+            toastTimer = setTimeout(function () { return toast.classList.add('opacity-0'); }, 3000);
         }
-
-        document.addEventListener('visibilitychange', () => {
+        document.addEventListener('visibilitychange', function () {
             if (document.hidden) {
                 stopDrag();
                 commitLayerOpacity();
                 saveCurrentProject();
             }
         });
-        document.addEventListener('keydown', event => {
-            if (event.key !== 'Escape') return;
-            const dialogs = [
+        document.addEventListener('keydown', function (event) {
+            if (event.key !== 'Escape')
+                return;
+            var dialogs = [
                 ['save-image-modal', closeExportPreview], ['clear-modal', closeClearModal],
                 ['export-modal', closeExportModal], ['rename-modal', closeRenameModal],
                 ['new-canvas-modal', closeNewCanvasModal], ['gallery-modal', closeGalleryModal]
             ];
-            const dialog = dialogs.find(item => !byId(item[0]).classList.contains('hidden'));
-            if (dialog) dialog[1]();
-            else closeAllPanels();
+            var dialog = dialogs.find(function (item) { return !byId(item[0]).classList.contains('hidden'); });
+            if (dialog)
+                dialog[1]();
+            else
+                closeAllPanels();
         });
         window.addEventListener('resize', fitCanvas);
-        window.addEventListener('DOMContentLoaded', initApp);
-
+        initApp().catch(function (error) { window.peroStartupError(error); });
     </script>
 </body>
 </html>
