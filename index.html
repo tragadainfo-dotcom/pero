@@ -409,7 +409,7 @@
         #brushes-panel input[type=range], #layer-opacity-slider { width: 100%; }
         .layer-thumb canvas { width: 100%; height: 100%; }
         .export-preview { width: 100%; max-width: 864px; max-height: 95vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-        #export-preview-image { display: block; max-width: 100%; max-height: 74vh; margin: auto; -webkit-user-select: auto; user-select: auto; }
+        #export-preview-image { display: block; max-width: 100%; max-height: 74vh; margin: auto; -webkit-user-select: auto; user-select: auto; touch-action: auto; }
         @keyframes spin { to { transform: rotate(360deg); } }
         @media (min-width: 640px) {
             .hidden.sm\:inline { display: inline !important; }
@@ -492,6 +492,11 @@
             <button onclick="saveCurrentProject(true)" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 active:scale-95 transition text-xs font-medium text-zinc-200" title="Сохранить проект со слоями">
                 <svg class="w-4 h-4 text-emerald-400 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-save"></use></svg>
                 <span class="hidden md:inline">Сохранить</span>
+            </button>
+
+            <button type="button" id="save-image-button" onclick="saveImageQuickly()" class="flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 active:scale-95 transition text-xs font-medium text-zinc-200" aria-label="Сохранить изображение" title="Сохранить изображение">
+                <svg class="w-4 h-4 text-sky-400 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-image"></use></svg>
+                <span id="save-image-label" class="hidden sm:inline">Скачать PNG</span>
             </button>
 
             <div class="toolbar-divider h-5 w-[1px] bg-white/10 mx-0.5"></div>
@@ -930,6 +935,8 @@
         var displayContext = displayCanvas.getContext('2d');
         var displayFrame = null;
         var brushCursor = byId('brush-cursor');
+        var appleTouchDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         var previewCanvas = document.createElement('canvas');
         var stampCanvas = document.createElement('canvas');
         var strokeCanvas = document.createElement('canvas');
@@ -1074,6 +1081,11 @@
             return remove.then(function () { delete temporaryProjects[id]; });
         }
         function initApp() {
+            if (appleTouchDevice) {
+                byId('save-image-label').textContent = 'В Фото';
+                byId('save-image-button').title = 'Сохранить изображение в Фото';
+                byId('save-image-button').setAttribute('aria-label', 'Сохранить изображение в Фото');
+            }
             renderBrushList();
             renderRecentColors();
             renderPaletteSwatches('cyberpunk');
@@ -2468,7 +2480,11 @@
         function closeExportModal() {
             byId('export-modal').classList.add('hidden');
         }
-        function downloadExportedImage(format) {
+        function saveImageQuickly() {
+            downloadExportedImage('png', appleTouchDevice);
+        }
+        function downloadExportedImage(format, showImage) {
+            if (busy || drawing) return;
             var canvas = document.createElement('canvas');
             var width = canvas.width = state.canvasWidth;
             var height = canvas.height = state.canvasHeight;
@@ -2484,6 +2500,7 @@
             var data;
             try {
                 data = canvas.toDataURL(mime, 0.92);
+                if (data === 'data:,') throw new Error('Empty export');
             }
             catch (error) {
                 showToast('Не удалось подготовить изображение');
@@ -2494,7 +2511,7 @@
             }
             closeExportModal();
             var link = document.createElement('a');
-            if ('download' in link) {
+            if (!showImage && 'download' in link) {
                 link.download = state.projectTitle.replace(/[\\/:*?"<>|]/g, '_') + (jpeg ? '.jpg' : '.png');
                 link.href = data;
                 document.body.appendChild(link);
