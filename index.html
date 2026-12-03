@@ -406,7 +406,7 @@
         #palette-swatches > button { width: calc(16.666% - 4px); margin: 2px; }
         #recent-colors > button { margin: 2px; }
         #canvas-presets > button, #export-modal .grid > button { flex: 0 0 calc(50% - 6px); margin: 3px; }
-        #export-modal > div { max-height: 90vh; overflow-y: auto; }
+        #export-modal > div, #new-canvas-modal > div { max-height: 90vh; overflow-y: auto; }
         .export-size-field { flex: 1 1 0; min-width: 0; }
         .export-size-field input { font-size: 16px; }
         #export-quality { width: 100%; }
@@ -837,11 +837,33 @@
                         </button>
                     </div>
                 </div>
+                <div>
+                    <div class="flex gap-2 mb-2">
+                        <label class="export-size-field text-xs text-zinc-400">
+                            Ширина, px
+                            <input id="new-canvas-width" type="number" min="1" max="1024" step="1" value="820" oninput="selectCanvasPreset()" class="block w-full mt-1 bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-white">
+                        </label>
+                        <label class="export-size-field text-xs text-zinc-400">
+                            Высота, px
+                            <input id="new-canvas-height" type="number" min="1" max="1024" step="1" value="580" oninput="selectCanvasPreset()" class="block w-full mt-1 bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-white">
+                        </label>
+                    </div>
+                    <label class="flex items-center justify-between gap-2 text-xs text-zinc-400">
+                        Детализация
+                        <select id="new-canvas-resolution" onchange="updateNewCanvasSize()" class="bg-black/40 border border-white/15 rounded-lg px-2 py-1 text-white">
+                            <option value="1">100%</option>
+                            <option value="1.2">120%</option>
+                            <option value="1.5">150%</option>
+                            <option value="2">200%</option>
+                        </select>
+                    </label>
+                    <p id="new-canvas-size" class="mt-1 text-xs text-zinc-400" role="status">Итоговый холст 820 × 580 px</p>
+                </div>
             </div>
 
             <div class="flex justify-end gap-2 mt-5 pt-3 border-t border-white/10">
                 <button onclick="closeNewCanvasModal()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-medium text-zinc-200">Отмена</button>
-                <button onclick="createNewProjectFromModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-medium text-white">Создать холст</button>
+                <button id="create-canvas-button" onclick="createNewProjectFromModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-30 text-xs font-medium text-white">Создать холст</button>
             </div>
         </div>
     </div>
@@ -996,8 +1018,7 @@
             recentColors: ['#6366F1', '#EC4899', '#10B981', '#F59E0B', '#38BDF8', '#1E1B4B', '#FFFFFF', '#09090B'],
             history: [],
             historyIndex: -1,
-            renameTargetId: null,
-            selectedPreset: { width: 820, height: 580 }
+            renameTargetId: null
         };
         var BRUSHES = [
             { id: 'pencil', name: 'Карандаш (6B)', desc: 'Текстурный мягкий штрих для набросков', icon: 'pencil', alpha: 0.75 },
@@ -1175,8 +1196,8 @@
         }
         function generateCompositePreview() {
             var scale = 256 / Math.max(state.canvasWidth, state.canvasHeight);
-            previewCanvas.width = Math.round(state.canvasWidth * scale);
-            previewCanvas.height = Math.round(state.canvasHeight * scale);
+            previewCanvas.width = Math.max(1, Math.round(state.canvasWidth * scale));
+            previewCanvas.height = Math.max(1, Math.round(state.canvasHeight * scale));
             var ctx = previewCanvas.getContext('2d');
             compose(ctx, previewCanvas.width, previewCanvas.height);
             ctx.globalCompositeOperation = 'destination-over';
@@ -1258,13 +1279,17 @@
                 blendMode: layer.blendMode, dataUrl: layer.dataUrl
             };
         }
+        function isCanvasSizeSupported(width, height) {
+            return Number.isInteger(width) && Number.isInteger(height) &&
+                width >= 1 && height >= 1 && width <= 1024 && height <= 1024 && width * height <= 1024 * 768;
+        }
         function loadProjectFromData(project) {
             if (!project || !Array.isArray(project.layers) || !project.layers.length) {
                 return Promise.reject(new Error('Invalid project'));
             }
             var w = project.width || 820;
             var h = project.height || 580;
-            if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1 || w > 1024 || h > 1024 || w * h > 1024 * 768) {
+            if (!isCanvasSizeSupported(w, h)) {
                 return Promise.reject(new Error('Invalid canvas dimensions'));
             }
             return restoreLayers(project.layers, w, h).then(function (layers) {
@@ -1345,8 +1370,8 @@
             var centerY = (canvasViewport.scrollTop + viewportHeight / 2 - canvasWrapper.offsetTop) / canvasWrapper.offsetHeight;
             var fit = Math.max(0.01, Math.min(viewportWidth / state.canvasWidth, viewportHeight / state.canvasHeight));
             var scale = fit * canvasZoom / 100;
-            var width = Math.floor(state.canvasWidth * scale);
-            var height = Math.floor(state.canvasHeight * scale);
+            var width = Math.max(1, Math.floor(state.canvasWidth * scale));
+            var height = Math.max(1, Math.floor(state.canvasHeight * scale));
             canvasWrapper.style.width = width + 'px';
             canvasWrapper.style.height = height + 'px';
             canvasSurface.style.width = Math.max(viewportWidth, width) + 'px';
@@ -1495,26 +1520,46 @@
         }
         function openNewCanvasModal() {
             byId('new-project-name').value = 'Новый рисунок';
+            updateNewCanvasSize();
             byId('new-canvas-modal').classList.remove('hidden');
         }
         function closeNewCanvasModal() {
             byId('new-canvas-modal').classList.add('hidden');
         }
         function selectCanvasPreset(width, height, button) {
-            state.selectedPreset = { width: width, height: height };
             var selected = document.querySelector('.active-preset');
-            selected.classList.remove('active-preset', 'border-indigo-500', 'bg-indigo-600/20');
-            selected.classList.add('border-white/10', 'bg-white/5');
-            button.classList.remove('border-white/10', 'bg-white/5');
-            button.classList.add('active-preset', 'border-indigo-500', 'bg-indigo-600/20');
+            if (selected) {
+                selected.classList.remove('active-preset', 'border-indigo-500', 'bg-indigo-600/20');
+                selected.classList.add('border-white/10', 'bg-white/5');
+            }
+            if (button) {
+                byId('new-canvas-width').value = width;
+                byId('new-canvas-height').value = height;
+                button.classList.remove('border-white/10', 'bg-white/5');
+                button.classList.add('active-preset', 'border-indigo-500', 'bg-indigo-600/20');
+            }
+            updateNewCanvasSize();
+        }
+        function updateNewCanvasSize() {
+            var width = Number(byId('new-canvas-width').value);
+            var height = Number(byId('new-canvas-height').value);
+            var scale = Number(byId('new-canvas-resolution').value);
+            var result = { width: Math.round(width * scale), height: Math.round(height * scale) };
+            var valid = isCanvasSizeSupported(width, height) && isCanvasSizeSupported(result.width, result.height);
+            byId('new-canvas-size').textContent = valid
+                ? 'Итоговый холст ' + result.width + ' × ' + result.height + ' px'
+                : 'Укажите целые размеры. Итоговый холст — до 1024 px по каждой стороне и до 786 432 пикселей.';
+            byId('create-canvas-button').disabled = !valid;
+            return valid ? result : null;
         }
         function createNewProjectFromModal() {
             var title = byId('new-project-name').value.trim() || 'Новый рисунок';
-            var preset = state.selectedPreset;
+            var size = updateNewCanvasSize();
+            if (!size) return;
             return runProjectAction(function () { return saveCurrentProject().then(function () {
                 if (dirty)
                     return;
-                return createBlankProject(title, preset.width, preset.height).then(function () {
+                return createBlankProject(title, size.width, size.height).then(function () {
                     closeNewCanvasModal();
                     closeGalleryModal();
                     if (!dirty)
@@ -2023,7 +2068,7 @@
                 var dx = x - stroke.sampleX;
                 var dy = y - stroke.sampleY;
                 if (!dx && !dy) return;
-                var side = Math.max(8, Math.floor(size));
+                var side = Math.min(state.canvasWidth, state.canvasHeight, Math.max(8, Math.floor(size)));
                 var sx = Math.max(0, Math.min(state.canvasWidth - side, stroke.sampleX - side / 2));
                 var sy = Math.max(0, Math.min(state.canvasHeight - side, stroke.sampleY - side / 2));
                 if (smudgePatch.width !== side) smudgePatch.width = smudgePatch.height = side;
