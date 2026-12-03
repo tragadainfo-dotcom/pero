@@ -409,7 +409,7 @@
         #brushes-panel input[type=range], #layer-opacity-slider { width: 100%; }
         .layer-thumb canvas { width: 100%; height: 100%; }
         .export-preview { width: 100%; max-width: 864px; max-height: 95vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-        #export-preview-image { display: block; max-width: 100%; max-height: 74vh; margin: auto; -webkit-user-select: auto; user-select: auto; touch-action: auto; }
+        #export-preview-image { display: block; max-width: 100%; max-height: 70vh; margin: auto; -webkit-touch-callout: default; }
         @keyframes spin { to { transform: rotate(360deg); } }
         @media (min-width: 640px) {
             .hidden.sm\:inline { display: inline !important; }
@@ -899,6 +899,7 @@
             </div>
             <p class="text-xs text-zinc-400 mb-3">Нажмите и удерживайте изображение, затем выберите «Сохранить изображение».</p>
             <img id="export-preview-image" alt="Изображение для сохранения">
+            <a id="open-photo-in-safari" class="hidden block mt-4 text-sm text-indigo-300 text-center" target="_blank" rel="noopener noreferrer">Открыть рисунок в Safari</a>
         </div>
     </div>
 
@@ -2520,12 +2521,20 @@
             }
             else {
                 byId('export-preview-image').src = data;
+                if (appleTouchDevice) {
+                    var safariLink = byId('open-photo-in-safari');
+                    safariLink.href = 'photo.html#' + data;
+                    safariLink.classList.remove('hidden');
+                }
                 byId('save-image-modal').classList.remove('hidden');
             }
         }
         function closeExportPreview() {
             byId('save-image-modal').classList.add('hidden');
             byId('export-preview-image').removeAttribute('src');
+            var safariLink = byId('open-photo-in-safari');
+            safariLink.classList.add('hidden');
+            safariLink.removeAttribute('href');
         }
         function showToast(message) {
             var toast = byId('toast');
