@@ -406,6 +406,10 @@
         #palette-swatches > button { width: calc(16.666% - 4px); margin: 2px; }
         #recent-colors > button { margin: 2px; }
         #canvas-presets > button, #export-modal .grid > button { flex: 0 0 calc(50% - 6px); margin: 3px; }
+        #export-modal > div { max-height: 90vh; overflow-y: auto; }
+        .export-size-field { flex: 1 1 0; min-width: 0; }
+        .export-size-field input { font-size: 16px; }
+        #export-quality { width: 100%; }
         #brush-list > button { width: 100%; text-align: left; }
         #brushes-panel input[type=range], #layer-opacity-slider { width: 100%; }
         .layer-thumb canvas { width: 100%; height: 100%; }
@@ -861,7 +865,23 @@
                 <h4 class="text-base font-semibold text-white">Экспорт изображения</h4>
                 <button onclick="closeExportModal()" aria-label="Закрыть экспорт" class="text-zinc-400 hover:text-white"><svg class="w-4 h-4 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-x"></use></svg></button>
             </div>
-            <p class="text-xs text-zinc-400 mb-4">Выберите формат изображения.</p>
+            <div class="flex gap-2 mb-2">
+                <label class="export-size-field text-xs text-zinc-400">
+                    Ширина, px
+                    <input id="export-width" type="number" min="1" max="2048" step="1" class="block w-full mt-1 bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-white">
+                </label>
+                <label class="export-size-field text-xs text-zinc-400">
+                    Высота, px
+                    <input id="export-height" type="number" min="1" max="2048" step="1" class="block w-full mt-1 bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-white">
+                </label>
+            </div>
+            <p class="text-xs text-zinc-400 mb-4">До 2048 px по каждой стороне. Пропорции рисунка сохраняются.</p>
+            <label for="export-quality" class="flex items-center justify-between text-xs text-zinc-400">
+                Качество JPEG
+                <output id="export-quality-value" for="export-quality">92%</output>
+            </label>
+            <input id="export-quality" class="mb-3" type="range" min="1" max="100" step="1" value="92" oninput="byId('export-quality-value').textContent = this.value + '%'">
+            <p id="export-error" class="hidden text-xs text-rose-400 mb-2" role="alert"></p>
             <div class="grid grid-cols-2 gap-2.5 mb-4">
                 <button onclick="downloadExportedImage('png')" class="p-3 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-left transition">
                     <div class="text-sm font-bold text-white">PNG</div>
@@ -2476,29 +2496,53 @@
             showToast('Слой «' + layer.name + '» очищен');
         }
         function openExportModal() {
-            if (!busy && !drawing)
-                byId('export-modal').classList.remove('hidden');
+            if (busy || drawing) return;
+            byId('export-width').value = state.canvasWidth;
+            byId('export-height').value = state.canvasHeight;
+            byId('export-error').classList.add('hidden');
+            byId('export-modal').classList.remove('hidden');
         }
         function closeExportModal() {
             byId('export-modal').classList.add('hidden');
         }
         function downloadExportedImage(format, photoLink) {
             if (busy || drawing) return false;
-            var canvas = document.createElement('canvas');
-            var width = canvas.width = state.canvasWidth;
-            var height = canvas.height = state.canvasHeight;
-            var ctx = canvas.getContext('2d');
-            compose(ctx, width, height);
+            var width = state.canvasWidth;
+            var height = state.canvasHeight;
             var jpeg = format === 'jpeg';
-            if (jpeg) {
-                ctx.globalCompositeOperation = 'destination-over';
-                ctx.fillStyle = '#fff';
-                ctx.fillRect(0, 0, width, height);
+            var quality = 0.92;
+            var exportSettingsOpen = !byId('export-modal').classList.contains('hidden');
+            if (!photoLink && exportSettingsOpen) {
+                var widthInput = byId('export-width');
+                var heightInput = byId('export-height');
+                width = Number(widthInput.value);
+                height = Number(heightInput.value);
+                if (!Number.isInteger(width) || !Number.isInteger(height) ||
+                    width < 1 || height < 1 || width > Number(widthInput.max) || height > Number(heightInput.max)) {
+                    var message = byId('export-error');
+                    message.textContent = 'Укажите целые ширину и высоту от 1 до 2048 px.';
+                    message.classList.remove('hidden');
+                    return false;
+                }
+                byId('export-error').classList.add('hidden');
+                if (jpeg) quality = Number(byId('export-quality').value) / 100;
             }
-            var mime = jpeg ? 'image/jpeg' : 'image/png';
+            var canvas = document.createElement('canvas');
             var data;
             try {
-                data = canvas.toDataURL(mime, 0.92);
+                canvas.width = width;
+                canvas.height = height;
+                var ctx = canvas.getContext('2d');
+                var scale = Math.min(width / state.canvasWidth, height / state.canvasHeight);
+                var drawingWidth = Math.max(1, Math.round(state.canvasWidth * scale));
+                var drawingHeight = Math.max(1, Math.round(state.canvasHeight * scale));
+                compose(ctx, drawingWidth, drawingHeight, Math.floor((width - drawingWidth) / 2), Math.floor((height - drawingHeight) / 2));
+                if (jpeg) {
+                    ctx.globalCompositeOperation = 'destination-over';
+                    ctx.fillStyle = '#fff';
+                    ctx.fillRect(0, 0, width, height);
+                }
+                data = canvas.toDataURL(jpeg ? 'image/jpeg' : 'image/png', quality);
                 if (data === 'data:,') throw new Error('Empty export');
             }
             catch (error) {
