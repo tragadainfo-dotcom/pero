@@ -354,6 +354,7 @@
         h2, h3, h4 { font-size: inherit; }
         #toolbar { height: auto; padding: 4px 12px; flex-wrap: wrap; }
         #toolbar-actions { flex: 0 0 auto; }
+        #save-image-button { min-width: 36px; min-height: 36px; text-decoration: none; }
         #toolbar-project { flex: 1 1 0; min-width: 0; justify-content: flex-end; }
         #toolbar-project > .flex-col { min-width: 0; overflow: hidden; }
         #toolbar-tools { flex: 0 0 100%; justify-content: space-between; padding: 4px 0 2px; }
@@ -413,7 +414,7 @@
         @keyframes spin { to { transform: rotate(360deg); } }
         @media (min-width: 640px) {
             .hidden.sm\:inline { display: inline !important; }
-            button > svg + span.sm\:inline { margin-left: 6px; }
+            button > svg + span.sm\:inline, #save-image-label { margin-left: 6px; }
             #workspace { padding-left: 80px; }
             .brush-slider { height: 144px; }
             .gallery-card { width: calc(50% - 12px); margin-right: 12px; }
@@ -494,10 +495,10 @@
                 <span class="hidden md:inline">Сохранить</span>
             </button>
 
-            <button type="button" id="save-image-button" onclick="saveImageQuickly()" class="flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 active:scale-95 transition text-xs font-medium text-zinc-200" aria-label="Сохранить изображение" title="Сохранить изображение">
+            <a href="#" target="_blank" rel="noopener noreferrer" id="save-image-button" onclick="return downloadExportedImage('png', this)" class="flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 active:scale-95 transition text-xs font-medium text-zinc-200" aria-label="Сохранить изображение" title="Сохранить изображение">
                 <svg class="w-4 h-4 text-sky-400 icon" aria-hidden="true" viewBox="0 0 24 24"><use xlink:href="#icon-image"></use></svg>
                 <span id="save-image-label" class="hidden sm:inline">Скачать PNG</span>
-            </button>
+            </a>
 
             <div class="toolbar-divider h-5 w-[1px] bg-white/10 mx-0.5"></div>
 
@@ -2481,11 +2482,8 @@
         function closeExportModal() {
             byId('export-modal').classList.add('hidden');
         }
-        function saveImageQuickly() {
-            downloadExportedImage('png', appleTouchDevice);
-        }
-        function downloadExportedImage(format, showImage) {
-            if (busy || drawing) return;
+        function downloadExportedImage(format, photoLink) {
+            if (busy || drawing) return false;
             var canvas = document.createElement('canvas');
             var width = canvas.width = state.canvasWidth;
             var height = canvas.height = state.canvasHeight;
@@ -2505,14 +2503,20 @@
             }
             catch (error) {
                 showToast('Не удалось подготовить изображение');
-                return;
+                return false;
             }
             finally {
                 releaseCanvas(canvas);
             }
             closeExportModal();
+            if (photoLink && appleTouchDevice) {
+                // Safari opens a real link activated by the user from the Home Screen app.
+                photoLink.href = 'photo.html#' + data;
+                setTimeout(function () { photoLink.setAttribute('href', '#'); }, 1000);
+                return true;
+            }
             var link = document.createElement('a');
-            if (!showImage && 'download' in link) {
+            if ('download' in link) {
                 link.download = state.projectTitle.replace(/[\\/:*?"<>|]/g, '_') + (jpeg ? '.jpg' : '.png');
                 link.href = data;
                 document.body.appendChild(link);
@@ -2528,6 +2532,7 @@
                 }
                 byId('save-image-modal').classList.remove('hidden');
             }
+            return false;
         }
         function closeExportPreview() {
             byId('save-image-modal').classList.add('hidden');
